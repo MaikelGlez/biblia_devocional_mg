@@ -447,18 +447,10 @@ class _DialogoElegirPasajeState extends State<DialogoElegirPasaje> {
     BuildContext context,
     AsyncSnapshot<List<LibroBiblia>> snapshot,
   ) {
-    final scheme = Theme.of(context).colorScheme;
-
     if (snapshot.connectionState == ConnectionState.waiting) {
       return const SizedBox(
         height: 140,
         child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (snapshot.hasError) {
-      return Text(
-        'Error al cargar valera.json: ${snapshot.error}',
-        style: TextStyle(color: scheme.error),
       );
     }
     final libros = snapshot.data ?? const <LibroBiblia>[];

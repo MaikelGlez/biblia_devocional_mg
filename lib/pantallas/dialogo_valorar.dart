@@ -16,7 +16,8 @@ class DialogoValorar extends StatefulWidget {
 
 class _DialogoValorarState extends State<DialogoValorar> {
   // TODO: Reemplaza estas direcciones cuando tengas el enlace de Google Play
-  // y el repositorio en GitHub.
+  // Eliminar código para cuando están vacías.
+
   static const String _urlGooglePlay = '';
   static const String _urlGitHub =
       'https://github.com/MaikelGlez/biblia_devocional_mg';

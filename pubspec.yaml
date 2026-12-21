@@ -1,7 +1,7 @@
 name: biblia_devocional_mg
 description: "Biblia devocional MG"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.6.0
 
 environment:
   sdk: ^3.13.7
@@ -13,7 +13,6 @@ dependencies:
   url_launcher: ^6.2.5
   qr_flutter: ^4.1.0
   cupertino_icons: ^2.0.0
-  flutter_tts: ^4.2.0
 
 dev_dependencies:
   flutter_test:

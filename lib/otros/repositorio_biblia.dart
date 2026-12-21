@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 
 import 'package:flutter/services.dart';
 
@@ -15,12 +16,17 @@ class VersiculoBiblia {
     required this.texto,
   });
 
-  factory VersiculoBiblia.fromJson(Map<String, dynamic> json) {
+  factory VersiculoBiblia.fromJson(
+    Map<String, dynamic> json, {
+    required int numeroCapitulo,
+    required String nombreLibro,
+  }) {
+    final numeroVersiculo = json['v'] as int? ?? 1;
     return VersiculoBiblia(
-      capitulo: json['chapter'] as int? ?? 1,
-      versiculo: json['verse'] as int? ?? 1,
-      nombre: json['name'] as String? ?? '',
-      texto: json['text'] as String? ?? '',
+      capitulo: numeroCapitulo,
+      versiculo: numeroVersiculo,
+      nombre: '$nombreLibro $numeroCapitulo:$numeroVersiculo',
+      texto: json['t'] as String? ?? '',
     );
   }
 }
@@ -36,13 +42,23 @@ class CapituloBiblia {
     required this.versiculos,
   });
 
-  factory CapituloBiblia.fromJson(Map<String, dynamic> json) {
+  factory CapituloBiblia.fromJson(
+    Map<String, dynamic> json, {
+    required String nombreLibro,
+  }) {
+    final numeroCapitulo = json['ch'] as int? ?? 1;
     final rawVerses = json['verses'] as List<dynamic>? ?? const [];
     return CapituloBiblia(
-      numero: json['chapter'] as int? ?? 1,
-      nombre: json['name'] as String? ?? '',
+      numero: numeroCapitulo,
+      nombre: '$nombreLibro $numeroCapitulo',
       versiculos: rawVerses
-          .map((v) => VersiculoBiblia.fromJson(v as Map<String, dynamic>))
+          .map(
+            (v) => VersiculoBiblia.fromJson(
+              v as Map<String, dynamic>,
+              numeroCapitulo: numeroCapitulo,
+              nombreLibro: nombreLibro,
+            ),
+          )
           .toList(),
     );
   }
@@ -61,11 +77,17 @@ class LibroBiblia {
 
   factory LibroBiblia.fromJson(Map<String, dynamic> json) {
     final rawChapters = json['chapters'] as List<dynamic>? ?? const [];
+    final nombreLibro = json['name'] as String? ?? '';
     return LibroBiblia(
       numero: json['nr'] as int? ?? 0,
-      nombre: json['name'] as String? ?? '',
+      nombre: nombreLibro,
       capitulos: rawChapters
-          .map((c) => CapituloBiblia.fromJson(c as Map<String, dynamic>))
+          .map(
+            (c) => CapituloBiblia.fromJson(
+              c as Map<String, dynamic>,
+              nombreLibro: nombreLibro,
+            ),
+          )
           .toList(),
     );
   }
@@ -90,15 +112,27 @@ class RepositorioBiblia {
 
   List<LibroBiblia>? _cacheLibros;
 
-  /// Carga y cachea los libros de assets/valera.json.
+  /// Carga y cachea los libros de assets/RVG23-20251028.json.gz.
   Future<List<LibroBiblia>> obtenerLibros({
-    String assetPath = 'assets/valera.json',
+    String assetPath = 'assets/RVG23-20251028.json.gz',
   }) async {
     if (_cacheLibros != null) return _cacheLibros!;
 
-    final contenidoJson = await rootBundle.loadString(assetPath);
+    // 1. Leer los bytes comprimidos del asset
+    final ByteData data = await rootBundle.load(assetPath);
+    final List<int> compressed = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+
+    // 2. Descomprimir con gzip (implementación nativa en Flutter)
+    final List<int> decompressed = gzip.decode(compressed);
+
+    // 3. Decodificar a UTF-8 y luego a JSON
+    final String contenidoJson = utf8.decode(decompressed);
     final Map<String, dynamic> datos =
         jsonDecode(contenidoJson) as Map<String, dynamic>;
+
     final rawBooks = datos['books'] as List<dynamic>? ?? const [];
 
     _cacheLibros = rawBooks

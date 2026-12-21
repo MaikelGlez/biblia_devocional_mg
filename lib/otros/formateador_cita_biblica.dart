@@ -1,4 +1,5 @@
 import 'package:biblia_devocional_mg/otros/repositorio_biblia.dart';
+import 'package:biblia_devocional_mg/otros/utilidades_texto.dart';
 
 class FormateadorCitaBiblica {
   static const Map<String, String> _abreviaturas = {
@@ -132,10 +133,15 @@ class FormateadorCitaBiblica {
     );
     final cita = '$abrev $numeroCapitulo:$rango';
 
+    // Los corchetes de la RVG (palabras añadidas por el traductor) se
+    // eliminan al copiar, para que el texto pegado sea coherente con lo
+    // que se ve en pantalla (donde se muestran en cursiva, sin corchetes).
     final cuerpoVersiculos = ordenados
-        .map((v) => '${v.versiculo} ${v.texto.trim()}')
+        .map(
+          (v) =>
+              '${v.versiculo} ${UtilidadesTexto.eliminarMarcadoresRVG(v.texto.trim())}',
+        )
         .join('\n');
-
     return '$cita\n$cuerpoVersiculos';
   }
 }

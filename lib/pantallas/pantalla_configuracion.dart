@@ -1,7 +1,10 @@
+import 'package:biblia_devocional_mg/otros/notificador_rojo.dart';
 import 'package:biblia_devocional_mg/otros/theme_notifier.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_acerca_de.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_donacion.dart';
+import 'package:biblia_devocional_mg/pantallas/dialogo_fuentes.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_valorar.dart';
+import 'package:biblia_devocional_mg/widgets/texto_versiculo.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,16 +42,15 @@ class PantallaConfiguracion extends StatelessWidget {
       alignment: Alignment.topRight,
       insetPadding: const EdgeInsets.only(top: kToolbarHeight + 8, right: 8),
       elevation: 8,
-      constraints: const BoxConstraints(),
-
+      constraints: const BoxConstraints(minWidth: 140, maxWidth: 280),
       child: IntrinsicWidth(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // SECCIÓN 1: EL TEMA
+              // SECCIÓN 1: EL TEMA (etiqueta sin negrita + botones)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -57,23 +59,18 @@ class PantallaConfiguracion extends StatelessWidget {
                     'Tema',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
                       color:
                           (AppBarTheme.of(context).foregroundColor ??
                           scheme.onSurface),
                     ),
                   ),
                   const SizedBox(width: 8),
-
                   _BotonTema(
                     icono: Icons.wb_sunny_outlined,
                     modo: ThemeMode.light,
                     onTap: () => _cambiarTema(ThemeMode.light),
                   ),
-
-                  // distancia entre sol y la luna
-                  const SizedBox(width: 12),
-
+                  const SizedBox(width: 8),
                   _BotonTema(
                     icono: Icons.dark_mode_outlined,
                     modo: ThemeMode.dark,
@@ -81,9 +78,49 @@ class PantallaConfiguracion extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 0),
+
+              // SECCIÓN 1b: PALABRAS DE CRISTO EN ROJO
+              // - Texto "Rojo" sin negrita y con el color rojo de las palabras de Cristo.
+              // - Switch encogido con FittedBox para que mida como los botones de tema.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    'Rojo',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: TextoVersiculo.colorRojoCristo(context),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: rojoNotifier,
+                    builder: (context, valor, _) {
+                      return SizedBox(
+                        width: 36,
+                        height: 20,
+                        child: FittedBox(
+                          fit: BoxFit.contain,
+                          child: Switch.adaptive(
+                            value: valor,
+                            onChanged: (nuevo) async {
+                              rojoNotifier.value = nuevo;
+                              await guardarRojoEnPrefs(nuevo);
+                            },
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
               Divider(color: scheme.outlineVariant, height: 1),
-              const SizedBox(height: 1),
+              const SizedBox(height: 2),
 
               // SECCIÓN 2: VALORAR
               _BotonMenu(
@@ -103,7 +140,18 @@ class PantallaConfiguracion extends StatelessWidget {
                 },
               ),
 
-              // SECCIÓN 4: ACERCA DE
+              // SECCIÓN 4: FUENTES BÍBLICAS
+              _BotonMenu(
+                texto: 'Fuentes',
+                onTap: () {
+                  _abrirDialogoReemplazo(
+                    context,
+                    const DialogoFuentesBiblicas(),
+                  );
+                },
+              ),
+
+              // SECCIÓN 5: ACERCA DE
               _BotonMenu(
                 texto: 'Acerca de',
                 onTap: () {
@@ -134,15 +182,14 @@ class _BotonTema extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final bool esLuna = icono == Icons.dark_mode_outlined;
-    final double tamanoIcono = esLuna ? 22.0 : 18.0;
-    final double paddingHorizontal = esLuna ? 4.0 : 8.0;
-    final double paddingVertical = esLuna ? 2.0 : 4.0;
+    final double tamanoIcono = esLuna ? 17.0 : 14.0;
+    final double paddingHorizontal = esLuna ? 2.0 : 4.0;
+    final double paddingVertical = 2.0;
 
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (context, temaActual, _) {
         final bool estaActivo = temaActual == modo;
-
         return InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
@@ -187,12 +234,11 @@ class _BotonMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 0.5, horizontal: 4),
         child: Row(
           mainAxisSize: MainAxisSize.max,
           children: [
@@ -200,7 +246,6 @@ class _BotonMenu extends StatelessWidget {
               texto,
               style: TextStyle(fontSize: 15, color: scheme.onSurface),
             ),
-
             if (icono != null) ...[
               const SizedBox(width: 4),
               Icon(icono, color: colorIcono, size: 20),

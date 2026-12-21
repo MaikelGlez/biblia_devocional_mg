@@ -1,18 +1,21 @@
 PolyForm Noncommercial License 1.0.0
-with Additional Notification Requirement
 
-Copyright (c) 2026 Maikel González Guadarrama (https://github.com/MaikelGlez)
+Copyright (c) 2027 Maikel González Guadarrama (https://github.com/MaikelGlez)
 
 This software is licensed under the PolyForm Noncommercial License 1.0.0.
 You may obtain a copy of the license terms at:
 https://polyformproject.org/licenses/noncommercial/1.0.0/
 
-Required Notice: Copyright (c) 2026 Maikel González Guadarrama
-
-ADDITIONAL NOTIFICATION REQUIREMENT:
-As a condition of this license, any person or entity that uses, copies, modifies, or distributes this software for any Noncommercial Purpose must notify the original author (Maikel González Guadarrama) of their intention to do so. Notification must be sent by opening an issue in the official GitHub repository at https://github.com/MaikelGlez/biblia_devocional_mg or by email to maikel.glez.guad@gmail.com. This notification is for informational purposes only and does not imply automatic approval or endorsement by the author.
+Required Notice: Copyright (c) 2027 Maikel González Guadarrama
 
 THIRD-PARTY CONTENT DISCLAIMER:
-This software may facilitate access to third-party biblical texts, including but not limited to the Reina-Valera 1960 (RVR60) version. The author of this software does not own the copyright to these texts. The RVR60 text is copyrighted by Sociedades Bíblicas Unidas and is intended for personal use only. Users of this software are solely responsible for obtaining any necessary permissions or licenses for the use of such third-party content.
+This software facilitates access to third-party biblical texts. The author of this software does not own the copyright to these texts. The following third-party texts are included and are governed by their own licenses, as detailed in the NOTICE.md file:
+
+- Reina Valera Gómez (RVG): © 2004, 2010, 2023 Dr. Humberto Gómez Caballero. Licensed under CC BY-NC-ND 4.0.
+- Jubilee Bible 2000 (JUB): © 2000-2021 Ransom Press International. Free for non-commercial use without alteration.
+- Updated King James Version (UKJV): Public Domain.
+- 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional): Public Domain, as distributed by the source repository.
+
+The PolyForm Noncommercial License 1.0.0 that applies to this software does not cover any of the third-party texts listed above. Users of this software are solely responsible for complying with the terms of each text's license. See NOTICE.md for the complete notices and attributions.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

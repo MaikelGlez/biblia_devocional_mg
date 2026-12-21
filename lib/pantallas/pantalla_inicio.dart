@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:biblia_devocional_mg/otros/formateador_cita_biblica.dart';
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
+import 'package:biblia_devocional_mg/otros/notificador_rojo.dart';
 import 'package:biblia_devocional_mg/otros/repositorio_biblia.dart';
 import 'package:biblia_devocional_mg/otros/tema.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_bienvenida.dart';
@@ -10,10 +11,10 @@ import 'package:biblia_devocional_mg/pantallas/dialogo_buscar.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_elegir_pasaje.dart';
 import 'package:biblia_devocional_mg/pantallas/pantalla_configuracion.dart';
 import 'package:biblia_devocional_mg/widgets/barra_seleccion_versiculos.dart';
-import 'package:biblia_devocional_mg/widgets/boton_lectura.dart';
 import 'package:biblia_devocional_mg/widgets/fila_citas_fijadas.dart';
 import 'package:biblia_devocional_mg/widgets/mi_boton_icono.dart';
 import 'package:biblia_devocional_mg/widgets/selector_capitulo.dart';
+import 'package:biblia_devocional_mg/widgets/texto_versiculo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -21,10 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PantallaDeInicio extends StatefulWidget {
-  /// Desplazamiento vertical opcional bajo la AppBar para el cartel de copia.
   final double? margenInferiorCartelCopia;
-
-  /// Ancho máximo del cartel de confirmación al copiar en cualquier pantalla.
   final double anchoMaximoCartelCopia;
 
   const PantallaDeInicio({
@@ -48,38 +46,39 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   static const double _tamanoLetraMaximo = 48.0;
   static const double _pasoZoomCtrlScroll = 2.0;
 
+  /// Duración mínima de la pulsación larga para seleccionar un versículo.
+  /// 700 ms (vs 500 ms por defecto) evita disparos accidentales al empezar
+  /// a hacer scroll.
+  static const Duration _duracionPulsacionLarga = Duration(milliseconds: 700);
+
   PasajeSeleccionado? _pasajeActual;
   bool _esPantallaCompleta = false;
   bool _cambiandoPantallaCompleta = false;
 
-  // Fila de citas fijadas (pin)
   bool _mostrarFilaPin = false;
   List<CitaFijadaItem> _citasFijadas = const [];
 
-  // Guardamos toda la Biblia aquí para poder navegar entre capítulos y libros
   List<LibroBiblia> _todosLosLibros = [];
 
-  // Control de scroll y claves por número de versículo
   final ScrollController _controladorScroll = ScrollController();
   final GlobalKey _claveViewportScroll = GlobalKey();
   final Map<int, GlobalKey> _clavesVersiculos = {};
 
-  // Foco y seguimiento explícito de Ctrl/Shift en escritorio (Linux Mint)
   final FocusNode _nodoFocoTeclado = FocusNode(debugLabel: 'lector_biblia');
   bool _ctrlTeclaAbajo = false;
   bool _shiftTeclaAbajo = false;
 
-  // Variables para controlar el tamaño de la letra (Pellizco o Ctrl + Scroll)
+  // Tamaño de letra. El campo se usa para lecturas internas; el notifier
+  // dispara rebuilds selectivos (solo la lista de versículos) durante el zoom.
   double _tamanoLetra = 18.0;
+  final ValueNotifier<double> _tamanoLetraNotifier = ValueNotifier(18.0);
   double _tamanoLetraBase = 18.0;
   bool _huboPellizco = false;
   DateTime? _ultimoZoomRueda;
 
-  // Variables para selección y copia de versículos
   final Set<int> _versiculosSeleccionados = <int>{};
   bool get _modoSeleccionActivo => _versiculosSeleccionados.isNotEmpty;
 
-  // Estado de selección con Shift, Ctrl y arrastre con ratón en PC
   int? _ultimoVersiculoAncla;
   int? _ultimoVersiculoArrastrado;
   int? _versiculoCtrlPendiente;
@@ -87,13 +86,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   bool _ignorarSiguienteTapCtrl = false;
   bool _arrastrandoSeleccion = false;
   bool _ratonPrimarioAbajo = false;
-
-  // =========================================================================
-  // Lectura en voz alta (TTS) — toda la lógica vive en BotonLectura.
-  // =========================================================================
-  final GlobalKey<BotonLecturaState> _claveBotonLectura = GlobalKey();
-  bool _estaLeyendo = false;
-  int? _versiculoLeyendo;
 
   String? get _etiquetaCapituloActual {
     final pasaje = _pasajeActual;
@@ -106,22 +98,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     return defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.macOS;
-  }
-
-  void _detenerLecturaSegura() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
-      return;
-    }
-    try {
-      _claveBotonLectura.currentState?.detener(manual: true);
-    } catch (_) {
-      if (mounted && (_estaLeyendo || _versiculoLeyendo != null)) {
-        setState(() {
-          _estaLeyendo = false;
-          _versiculoLeyendo = null;
-        });
-      }
-    }
   }
 
   bool get _ctrlEstaPulsado {
@@ -188,15 +164,20 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     });
   }
 
+  /// Actualiza el tamaño de letra sin setState: el rebuild lo hace el
+  /// ValueListenableBuilder que escucha `_tamanoLetraNotifier`.
+  void _setTamanoLetra(double nuevo) {
+    if (nuevo == _tamanoLetra) return;
+    _tamanoLetra = nuevo;
+    _tamanoLetraNotifier.value = nuevo;
+  }
+
   void _aplicarIncrementoLetra(double incremento) {
     final nuevoTamano = (_tamanoLetra + incremento).clamp(
       _tamanoLetraMinimo,
       _tamanoLetraMaximo,
     );
-    if (nuevoTamano == _tamanoLetra) return;
-    setState(() {
-      _tamanoLetra = nuevoTamano;
-    });
+    _setTamanoLetra(nuevoTamano);
   }
 
   void _alRecibirSenalPuntero(PointerSignalEvent event) {
@@ -216,69 +197,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         ? _pasoZoomCtrlScroll
         : -_pasoZoomCtrlScroll;
     _aplicarIncrementoLetra(incremento);
-  }
-
-  Future<void> _mostrarDialogoError(String detalle) async {
-    if (!mounted) return;
-
-    final esTiempoEsperaRed = detalle.contains('-4');
-    final explicacion = esTiempoEsperaRed
-        ? 'El motor de voz del dispositivo agotó el tiempo de espera de red. Comprueba tu conexión a internet o revisa los datos de voz sin conexión en los ajustes de Texto a voz del teléfono.'
-        : 'No se pudo completar la lectura en voz alta en este dispositivo.';
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 16,
-            ),
-            contentPadding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
-            title: Text(
-              'Lectura no disponible',
-              style: TextStyle(
-                fontSize: MedidorPantalla.esPantallaGrande(dialogContext)
-                    ? 22
-                    : null,
-              ),
-            ),
-            content: SingleChildScrollView(
-              child: Text(
-                '$explicacion\n\nDetalle: $detalle',
-                style: TextStyle(
-                  fontSize: MedidorPantalla.valorAdaptable(
-                    dialogContext,
-                    movil: 14,
-                    grande: 17,
-                  ),
-                  height: 1.4,
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(
-                  'Aceptar',
-                  semanticsLabel: 'Aceptar y cerrar diálogo de error',
-                  style: TextStyle(
-                    fontSize: MedidorPantalla.valorAdaptable(
-                      dialogContext,
-                      movil: 14,
-                      grande: 17,
-                    ),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _cargarBibliaYUltimoPasaje() async {
@@ -475,6 +393,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   void dispose() {
     _nodoFocoTeclado.dispose();
     _controladorScroll.dispose();
+    _tamanoLetraNotifier.dispose();
     if (!_esPlataformaEscritorio) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -787,8 +706,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     PasajeSeleccionado nuevoPasaje, {
     bool guardarEnPrefs = true,
   }) {
-    _detenerLecturaSegura();
-
     _versiculosSeleccionados.clear();
     _ultimoVersiculoAncla = null;
     _ultimoVersiculoArrastrado = null;
@@ -899,7 +816,51 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     }
   }
 
-  Widget _construirCuerpo(BuildContext context) {
+  Widget _construirItemVersiculo({
+    required VersiculoBiblia v,
+    required bool mostrarRojo,
+    required double tamanoLetra,
+    required Color colorNumeroVersiculo,
+    required Color colorSombreadoSeleccion,
+  }) {
+    final clave = _clavesVersiculos.putIfAbsent(v.versiculo, () => GlobalKey());
+    final estaSeleccionado = _versiculosSeleccionados.contains(v.versiculo);
+
+    return Padding(
+      key: clave,
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: estaSeleccionado ? colorSombreadoSeleccion : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _alTocarVersiculo(v.versiculo),
+          // onLongPress lo maneja el RawGestureDetector exterior con 700 ms
+          // (evita disparos accidentales al empezar a hacer scroll).
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: TextoVersiculo(
+              numero: v.versiculo,
+              texto: v.texto,
+              mostrarRojo: mostrarRojo,
+              estiloTexto: TextStyle(
+                fontSize: tamanoLetra,
+                height: 1.5,
+                fontWeight: FontWeight.normal,
+                color: colorTextoVersiculo(context),
+              ),
+              estiloNumero: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: colorNumeroVersiculo,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _construirCuerpo(BuildContext context, bool mostrarRojo) {
     final scheme = Theme.of(context).colorScheme;
 
     if (_pasajeActual == null) {
@@ -941,72 +902,50 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 20,
                 MediaQuery.of(context).padding.bottom + 32,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...versiculos.map((v) {
-                    final clave = _clavesVersiculos.putIfAbsent(
-                      v.versiculo,
-                      () => GlobalKey(),
-                    );
-                    final estaSiendoLeido =
-                        _estaLeyendo && _versiculoLeyendo == v.versiculo;
-                    final estaSeleccionado = _versiculosSeleccionados.contains(
-                      v.versiculo,
-                    );
-
-                    return Padding(
-                      key: clave,
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Material(
-                        color: estaSeleccionado
-                            ? colorSombreadoSeleccion
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => _alTocarVersiculo(v.versiculo),
-                          onLongPress: () =>
-                              _alMantenerPresionadoVersiculo(v.versiculo),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _tamanoLetraNotifier,
+                builder: (context, tamanoLetra, _) {
+                  return RawGestureDetector(
+                    gestures: {
+                      LongPressGestureRecognizer:
+                          GestureRecognizerFactoryWithHandlers<
+                            LongPressGestureRecognizer
+                          >(
+                            () => LongPressGestureRecognizer(
+                              duration: _duracionPulsacionLarga,
                             ),
-                            child: Text.rich(
-                              TextSpan(
-                                style: TextStyle(
-                                  fontSize: _tamanoLetra,
-                                  height: 1.5,
-                                  fontWeight: estaSiendoLeido
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  color: estaSiendoLeido
-                                      ? scheme.primary
-                                      : colorTextoVersiculo(context),
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: '${v.versiculo} ',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: estaSiendoLeido
-                                          ? scheme.primary
-                                          : colorNumeroVersiculo,
-                                    ),
-                                  ),
-                                  TextSpan(text: v.texto),
-                                ],
-                              ),
-                            ),
+                            (LongPressGestureRecognizer instance) {
+                              instance.onLongPressStart =
+                                  (LongPressStartDetails details) {
+                                    final versiculo =
+                                        _encontrarVersiculoEnPosicionGlobal(
+                                          details.globalPosition,
+                                        );
+                                    if (versiculo != null) {
+                                      _alMantenerPresionadoVersiculo(versiculo);
+                                    }
+                                  };
+                            },
+                          ),
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...versiculos.map(
+                          (v) => _construirItemVersiculo(
+                            v: v,
+                            mostrarRojo: mostrarRojo,
+                            tamanoLetra: tamanoLetra,
+                            colorNumeroVersiculo: colorNumeroVersiculo,
+                            colorSombreadoSeleccion: colorSombreadoSeleccion,
                           ),
                         ),
-                      ),
-                    );
-                  }),
-                  if (versiculos.isNotEmpty)
-                    SizedBox(height: _tamanoLetra * 1.1),
-                ],
+                        if (versiculos.isNotEmpty)
+                          SizedBox(height: tamanoLetra * 1.1),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -1074,31 +1013,11 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux)
-                    BotonLectura(
-                      key: _claveBotonLectura,
-                      obtenerVersiculos: () =>
-                          _pasajeActual?.capitulo.versiculos ??
-                          const <VersiculoBiblia>[],
-                      obtenerIndiceInicial: () {
-                        final versiculos =
-                            _pasajeActual?.capitulo.versiculos ??
-                            const <VersiculoBiblia>[];
-                        if (versiculos.isEmpty) return 0;
-                        return _obtenerIndicePrimerVersiculoVisible(versiculos);
-                      },
-                      onDesplazarHaciaVersiculo: (n) =>
-                          _desplazarHaciaVersiculo(n, alineacion: 0.25),
-                      onVersiculoLeyendoChanged: (n) {
-                        if (_versiculoLeyendo == n) return;
-                        setState(() => _versiculoLeyendo = n);
-                      },
-                      onEstadoLeyendoChanged: (v) {
-                        if (_estaLeyendo == v) return;
-                        setState(() => _estaLeyendo = v);
-                      },
-                      onError: _mostrarDialogoError,
-                    ),
+                  MiBotonIcono(
+                    icono: Icons.search,
+                    tooltip: 'Buscar',
+                    alPulsar: _abrirBuscadorTexto,
+                  ),
                   MiBotonIcono(
                     icono: Icons.push_pin,
                     tooltip: 'Fijar',
@@ -1109,11 +1028,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                     icono: Icons.menu_book,
                     tooltip: 'Elegir pasaje',
                     alPulsar: _abrirSelectorPasaje,
-                  ),
-                  MiBotonIcono(
-                    icono: Icons.search,
-                    tooltip: 'Buscar',
-                    alPulsar: _abrirBuscadorTexto,
                   ),
                   MiBotonIcono(
                     icono: Icons.fullscreen,
@@ -1144,14 +1058,11 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         systemNavigationBarContrastEnforced: false,
       ),
       child: PopScope(
-        canPop: !_esPantallaCompleta && !_estaLeyendo && !_modoSeleccionActivo,
+        canPop: !_esPantallaCompleta && !_modoSeleccionActivo,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (_modoSeleccionActivo) {
             _limpiarSeleccion();
-          }
-          if (_estaLeyendo) {
-            _detenerLecturaSegura();
           }
           if (_esPantallaCompleta) {
             _alternarPantallaCompleta();
@@ -1185,10 +1096,15 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text('Biblia devocional'),
+                                const Text(
+                                  'Biblia devocional',
+                                  textScaler: TextScaler.linear(1.15),
+                                ),
                                 const SizedBox(width: 8),
+
                                 Text(
                                   'MG',
+                                  textScaler: TextScaler.linear(1.15),
                                   style: TextStyle(
                                     color: Theme.of(context)
                                         .colorScheme
@@ -1254,13 +1170,13 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 onScaleUpdate: (details) {
                   if (details.pointerCount >= 2) {
                     _huboPellizco = true;
-                  }
-                  setState(() {
-                    _tamanoLetra = (_tamanoLetraBase * details.scale).clamp(
-                      _tamanoLetraMinimo,
-                      _tamanoLetraMaximo,
+                    _setTamanoLetra(
+                      (_tamanoLetraBase * details.scale).clamp(
+                        _tamanoLetraMinimo,
+                        _tamanoLetraMaximo,
+                      ),
                     );
-                  });
+                  }
                 },
                 onScaleEnd: (details) {
                   final eraPellizco = _huboPellizco || details.pointerCount > 1;
@@ -1282,7 +1198,11 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                     }
                   }
                 },
-                child: _construirCuerpo(context),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: rojoNotifier,
+                  builder: (context, mostrarRojo, _) =>
+                      _construirCuerpo(context, mostrarRojo),
+                ),
               ),
             ),
           ),

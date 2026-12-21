@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
 import 'package:biblia_devocional_mg/otros/repositorio_biblia.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_elegir_pasaje.dart';
+import 'package:biblia_devocional_mg/otros/utilidades_texto.dart';
 import 'package:flutter/material.dart';
 
 class DialogoBuscar extends StatefulWidget {
@@ -204,6 +205,12 @@ class _DialogoBuscarState extends State<DialogoBuscar> {
     BuildContext context,
     String textoOriginal,
   ) {
+    // Limpia los marcadores de formato de la RVG ([cursiva], <rojo>, «título»)
+    // antes de procesar, para que en la lista de resultados se vea texto plano
+    // sin corchetes, ángulos ni comillas latinas. El resaltado sigue funcionando
+    // porque los índices se calculan sobre el texto ya limpio.
+    final texto = UtilidadesTexto.eliminarMarcadoresRVG(textoOriginal);
+
     final scheme = Theme.of(context).colorScheme;
     final fontSize = MedidorPantalla.valorAdaptable(
       context,
@@ -217,11 +224,11 @@ class _DialogoBuscarState extends State<DialogoBuscar> {
       fontSize: fontSize,
     );
 
-    if (_palabrasBusqueda.isEmpty || textoOriginal.isEmpty) {
-      return TextSpan(text: textoOriginal, style: estiloBase);
+    if (_palabrasBusqueda.isEmpty || texto.isEmpty) {
+      return TextSpan(text: texto, style: estiloBase);
     }
 
-    final caracteresOriginales = textoOriginal.characters.toList();
+    final caracteresOriginales = texto.characters.toList();
     final normalizadosPorIndice = <String>[];
     final indicesOriginales = <int>[];
 
@@ -443,7 +450,6 @@ class _DialogoBuscarState extends State<DialogoBuscar> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final tieneTeclado = viewInsets.bottom > 0;
     final isLandscape = MedidorPantalla.esHorizontal(context);
@@ -533,20 +539,6 @@ class _DialogoBuscarState extends State<DialogoBuscar> {
                   ? const SizedBox(
                       height: 80,
                       child: Center(child: CircularProgressIndicator()),
-                    )
-                  : snapshot.hasError && librosCargados.isEmpty
-                  ? ListView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      children: [
-                        Text(
-                          'Error al cargar valera.json: ${snapshot.error}',
-                          style: TextStyle(color: scheme.error),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
                     )
                   : _construirListaResultados(context),
             ),
