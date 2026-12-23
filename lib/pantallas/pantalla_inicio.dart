@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:biblia_devocional_mg/otros/formateador_cita_biblica.dart';
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
 import 'package:biblia_devocional_mg/otros/notificador_rojo.dart';
+import 'package:biblia_devocional_mg/otros/notificador_tamano_letra.dart';
 import 'package:biblia_devocional_mg/otros/repositorio_biblia.dart';
 import 'package:biblia_devocional_mg/otros/tema.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_bienvenida.dart';
@@ -42,10 +43,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   static const String _claveCitasFijadas = 'citas_fijadas_lista';
   static const String _claveFilaPinVisible = 'fila_pin_visible';
 
-  static const double _tamanoLetraMinimo = 12.0;
-  static const double _tamanoLetraMaximo = 48.0;
-  static const double _pasoZoomCtrlScroll = 2.0;
-
   /// Duración mínima de la pulsación larga para seleccionar un versículo.
   /// 700 ms (vs 500 ms por defecto) evita disparos accidentales al empezar
   /// a hacer scroll.
@@ -67,14 +64,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   final FocusNode _nodoFocoTeclado = FocusNode(debugLabel: 'lector_biblia');
   bool _ctrlTeclaAbajo = false;
   bool _shiftTeclaAbajo = false;
-
-  // Tamaño de letra. El campo se usa para lecturas internas; el notifier
-  // dispara rebuilds selectivos (solo la lista de versículos) durante el zoom.
-  double _tamanoLetra = 18.0;
-  final ValueNotifier<double> _tamanoLetraNotifier = ValueNotifier(18.0);
-  double _tamanoLetraBase = 18.0;
-  bool _huboPellizco = false;
-  DateTime? _ultimoZoomRueda;
 
   final Set<int> _versiculosSeleccionados = <int>{};
   bool get _modoSeleccionActivo => _versiculosSeleccionados.isNotEmpty;
@@ -162,41 +151,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       }
       DialogoBienvenida.mostrarSiEsPrimeraVez(context);
     });
-  }
-
-  /// Actualiza el tamaño de letra sin setState: el rebuild lo hace el
-  /// ValueListenableBuilder que escucha `_tamanoLetraNotifier`.
-  void _setTamanoLetra(double nuevo) {
-    if (nuevo == _tamanoLetra) return;
-    _tamanoLetra = nuevo;
-    _tamanoLetraNotifier.value = nuevo;
-  }
-
-  void _aplicarIncrementoLetra(double incremento) {
-    final nuevoTamano = (_tamanoLetra + incremento).clamp(
-      _tamanoLetraMinimo,
-      _tamanoLetraMaximo,
-    );
-    _setTamanoLetra(nuevoTamano);
-  }
-
-  void _alRecibirSenalPuntero(PointerSignalEvent event) {
-    if (_cambiandoPantallaCompleta) return;
-    if (event is! PointerScrollEvent) return;
-    if (!_ctrlEstaPulsado) return;
-    if (event.scrollDelta.dy == 0) return;
-
-    final ahora = DateTime.now();
-    if (_ultimoZoomRueda != null &&
-        ahora.difference(_ultimoZoomRueda!).inMilliseconds < 50) {
-      return;
-    }
-    _ultimoZoomRueda = ahora;
-
-    final incremento = event.scrollDelta.dy < 0
-        ? _pasoZoomCtrlScroll
-        : -_pasoZoomCtrlScroll;
-    _aplicarIncrementoLetra(incremento);
   }
 
   Future<void> _cargarBibliaYUltimoPasaje() async {
@@ -393,7 +347,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   void dispose() {
     _nodoFocoTeclado.dispose();
     _controladorScroll.dispose();
-    _tamanoLetraNotifier.dispose();
     if (!_esPlataformaEscritorio) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -832,11 +785,13 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       child: Material(
         color: estaSeleccionado ? colorSombreadoSeleccion : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+        child: GestureDetector(
+          // Captura toques en toda la superficie del versículo sin feedback
+          // visual (a diferencia de InkWell, que dejaba un pequeño destello
+          // bajo el dedo).
+          behavior: HitTestBehavior.opaque,
           onTap: () => _alTocarVersiculo(v.versiculo),
-          // onLongPress lo maneja el RawGestureDetector exterior con 700 ms
-          // (evita disparos accidentales al empezar a hacer scroll).
+          // El onLongPress lo maneja el RawGestureDetector exterior (700 ms).
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: TextoVersiculo(
@@ -877,7 +832,36 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       alpha: 0.72,
     );
 
-    final paddingSuperior = _esPantallaCompleta ? 44.0 : 16.0;
+    final bool esHorizontal =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+
+    // -----------------------------------------------------------------
+    // Ajuste de espaciado por escenario. Cambia estos números a ojo:
+    //
+    //   pantalla completa  → paddingSuperior y paddingInferiorExtra
+    //   horizontal normal  → solo paddingSuperior
+    //   vertical normal    → 0 y 0 (está perfecto)
+    // -----------------------------------------------------------------
+    final double paddingSuperior;
+    final double paddingInferiorExtra;
+    final bool mostrarSizedBoxExtra;
+
+    if (_esPantallaCompleta) {
+      paddingSuperior = 5.0;
+      paddingInferiorExtra = 0.0;
+      mostrarSizedBoxExtra = true;
+    } else if (esHorizontal) {
+      paddingSuperior = 16.0;
+      paddingInferiorExtra = 0.0;
+      mostrarSizedBoxExtra = false;
+    } else {
+      paddingSuperior = 0.0;
+      paddingInferiorExtra = 0.0;
+      mostrarSizedBoxExtra = false;
+    }
+
+    final double paddingInferior =
+        MediaQuery.of(context).padding.bottom + paddingInferiorExtra;
 
     return SafeArea(
       top: true,
@@ -900,10 +884,10 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 20,
                 paddingSuperior,
                 20,
-                MediaQuery.of(context).padding.bottom + 32,
+                paddingInferior,
               ),
               child: ValueListenableBuilder<double>(
-                valueListenable: _tamanoLetraNotifier,
+                valueListenable: tamanoLetraNotifier,
                 builder: (context, tamanoLetra, _) {
                   return RawGestureDetector(
                     gestures: {
@@ -940,7 +924,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                             colorSombreadoSeleccion: colorSombreadoSeleccion,
                           ),
                         ),
-                        if (versiculos.isNotEmpty)
+                        if (mostrarSizedBoxExtra && versiculos.isNotEmpty)
                           SizedBox(height: tamanoLetra * 1.1),
                       ],
                     ),
@@ -1154,7 +1138,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 ? _construirBarraInferior(context)
                 : null,
             body: Listener(
-              onPointerSignal: _alRecibirSenalPuntero,
               onPointerDown: _alIniciarPunteroCuerpo,
               onPointerMove: _alMoverPunteroCuerpo,
               onPointerUp: _alSoltarPunteroCuerpo,
@@ -1163,33 +1146,12 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 onDoubleTap: _modoSeleccionActivo
                     ? null
                     : _alternarPantallaCompleta,
-                onScaleStart: (details) {
-                  _tamanoLetraBase = _tamanoLetra;
-                  _huboPellizco = details.pointerCount >= 2;
-                },
-                onScaleUpdate: (details) {
-                  if (details.pointerCount >= 2) {
-                    _huboPellizco = true;
-                    _setTamanoLetra(
-                      (_tamanoLetraBase * details.scale).clamp(
-                        _tamanoLetraMinimo,
-                        _tamanoLetraMaximo,
-                      ),
-                    );
-                  }
-                },
-                onScaleEnd: (details) {
-                  final eraPellizco = _huboPellizco || details.pointerCount > 1;
-                  _huboPellizco = false;
-                  if (eraPellizco ||
-                      _modoSeleccionActivo ||
-                      _arrastrandoSeleccion) {
-                    return;
-                  }
-
+                // El swipe horizontal se detecta con onHorizontalDragEnd
+                // (más fiable que onScaleEnd cuando el gesto es ambiguo).
+                onHorizontalDragEnd: (details) {
+                  if (_modoSeleccionActivo || _arrastrandoSeleccion) return;
                   final vx = details.velocity.pixelsPerSecond.dx;
                   final vy = details.velocity.pixelsPerSecond.dy;
-
                   if (vx.abs() > 350 && vx.abs() > vy.abs() * 1.4) {
                     if (vx > 0) {
                       _cambiarCapitulo(false);

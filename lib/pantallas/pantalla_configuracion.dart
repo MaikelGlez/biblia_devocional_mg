@@ -1,8 +1,8 @@
 import 'package:biblia_devocional_mg/otros/notificador_rojo.dart';
+import 'package:biblia_devocional_mg/otros/notificador_tamano_letra.dart';
 import 'package:biblia_devocional_mg/otros/theme_notifier.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_acerca_de.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_donacion.dart';
-import 'package:biblia_devocional_mg/pantallas/dialogo_fuentes.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_valorar.dart';
 import 'package:biblia_devocional_mg/widgets/texto_versiculo.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +25,12 @@ class PantallaConfiguracion extends StatelessWidget {
     }
   }
 
+  Future<void> _cambiarTamano(double nuevoValor) async {
+    final clamped = nuevoValor.clamp(tamanoLetraMinimo, tamanoLetraMaximo);
+    tamanoLetraNotifier.value = clamped;
+    await guardarTamanoLetraEnPrefs(clamped);
+  }
+
   void _abrirDialogoReemplazo(BuildContext context, Widget nuevoDialogo) {
     Navigator.of(context).pop();
     showDialog(
@@ -37,6 +43,8 @@ class PantallaConfiguracion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final colorEtiqueta =
+        AppBarTheme.of(context).foregroundColor ?? scheme.onSurface;
 
     return Dialog(
       alignment: Alignment.topRight,
@@ -50,19 +58,14 @@ class PantallaConfiguracion extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // SECCIÓN 1: EL TEMA (etiqueta sin negrita + botones)
+              // SECCIÓN 1: EL TEMA
               Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     'Tema',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color:
-                          (AppBarTheme.of(context).foregroundColor ??
-                          scheme.onSurface),
-                    ),
+                    style: TextStyle(fontSize: 16, color: colorEtiqueta),
                   ),
                   const SizedBox(width: 8),
                   _BotonTema(
@@ -81,8 +84,6 @@ class PantallaConfiguracion extends StatelessWidget {
               const SizedBox(height: 0),
 
               // SECCIÓN 1b: PALABRAS DE CRISTO EN ROJO
-              // - Texto "Rojo" sin negrita y con el color rojo de las palabras de Cristo.
-              // - Switch encogido con FittedBox para que mida como los botones de tema.
               Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -118,6 +119,54 @@ class PantallaConfiguracion extends StatelessWidget {
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
+
+              // SECCIÓN 1c: TAMAÑO DE LETRA
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    'Letra',
+                    style: TextStyle(fontSize: 16, color: colorEtiqueta),
+                  ),
+                  const SizedBox(width: 8),
+                  ValueListenableBuilder<double>(
+                    valueListenable: tamanoLetraNotifier,
+                    builder: (context, valor, _) {
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _BotonTamano(
+                            icono: Icons.remove,
+                            onTap: valor > tamanoLetraMinimo
+                                ? () => _cambiarTamano(valor - tamanoLetraPaso)
+                                : null,
+                          ),
+                          SizedBox(
+                            width: 26,
+                            child: Text(
+                              '${valor.round()}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.normal,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          _BotonTamano(
+                            icono: Icons.add,
+                            onTap: valor < tamanoLetraMaximo
+                                ? () => _cambiarTamano(valor + tamanoLetraPaso)
+                                : null,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
               const SizedBox(height: 3),
               Divider(color: scheme.outlineVariant, height: 1),
               const SizedBox(height: 2),
@@ -140,18 +189,7 @@ class PantallaConfiguracion extends StatelessWidget {
                 },
               ),
 
-              // SECCIÓN 4: FUENTES BÍBLICAS
-              _BotonMenu(
-                texto: 'Fuentes',
-                onTap: () {
-                  _abrirDialogoReemplazo(
-                    context,
-                    const DialogoFuentesBiblicas(),
-                  );
-                },
-              ),
-
-              // SECCIÓN 5: ACERCA DE
+              // SECCIÓN 4: ACERCA DE
               _BotonMenu(
                 texto: 'Acerca de',
                 onTap: () {
@@ -213,6 +251,38 @@ class _BotonTema extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _BotonTamano extends StatelessWidget {
+  final IconData icono;
+  final VoidCallback? onTap;
+
+  const _BotonTamano({required this.icono, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bool activo = onTap != null;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          icono,
+          size: 14,
+          color: activo
+              ? scheme.onSurfaceVariant
+              : scheme.onSurfaceVariant.withValues(alpha: 0.35),
+        ),
+      ),
     );
   }
 }

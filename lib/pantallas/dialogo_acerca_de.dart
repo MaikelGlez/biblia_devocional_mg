@@ -4,6 +4,37 @@ import 'package:flutter/material.dart';
 class DialogoAcercaDe extends StatelessWidget {
   const DialogoAcercaDe({super.key});
 
+  // <-- AJUSTAR: color amarillo base para resaltar símbolos (©, CC, etc.)
+  static final Color _amarillo = Colors.amber.shade700;
+
+  /// Construye una lista de TextSpan resaltando con amarillo los
+  /// símbolos indicados (por defecto © y CC).
+  List<TextSpan> _resaltar(
+    String texto, {
+    List<String> simbolos = const ['©', 'CC'],
+  }) {
+    final spans = <TextSpan>[];
+    final pattern = RegExp(simbolos.map(RegExp.escape).join('|'));
+    int ultimo = 0;
+
+    for (final match in pattern.allMatches(texto)) {
+      if (match.start > ultimo) {
+        spans.add(TextSpan(text: texto.substring(ultimo, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(0),
+          style: TextStyle(color: _amarillo, fontWeight: FontWeight.bold),
+        ),
+      );
+      ultimo = match.end;
+    }
+    if (ultimo < texto.length) {
+      spans.add(TextSpan(text: texto.substring(ultimo)));
+    }
+    return spans;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -13,20 +44,11 @@ class DialogoAcercaDe extends StatelessWidget {
     final isLandscape = MedidorPantalla.esHorizontal(context);
     final esPantallaGrande = MedidorPantalla.esPantallaGrande(context);
 
-    // ---------------------------------------------------------------
     // Padding HORIZONTAL calculado en función del ANCHO disponible.
-    //   - Portrait:  10% del ancho en el cálculo base
-    //   - Landscape: 10% del ancho en el cálculo base
-    // Se limita entre 12 y 240 px para evitar valores absurdos en tablets.
-    // ---------------------------------------------------------------
     final double horizontalInset =
         (isLandscape ? size.width * 0.1 : size.width * 0.1).clamp(12.0, 240.0);
 
     // Padding VERTICAL calculado en función del ALTO disponible.
-    //   - Portrait:  3% del alto   (~20 px en móviles)
-    //   - Landscape: 6% del alto   (~25 px en móviles tumbados)
-    // Se limita entre 12 y 120 px.
-    // ---------------------------------------------------------------
     final double verticalInset =
         (isLandscape ? size.height * 0.06 : size.height * 0.03).clamp(
           12.0,
@@ -38,6 +60,30 @@ class DialogoAcercaDe extends StatelessWidget {
       context,
       movil: double.infinity,
       grande: 460,
+    );
+
+    // Estilos para la sección de fuentes bíblicas.
+    final double fontSizeBase = MedidorPantalla.valorAdaptable(
+      context,
+      movil: 12.5,
+      grande: 14,
+    );
+    final double fontSizeTitulo = MedidorPantalla.valorAdaptable(
+      context,
+      movil: 14.5,
+      grande: 16.5,
+    );
+
+    final TextStyle estiloTexto = TextStyle(
+      fontSize: fontSizeBase,
+      height: 1.45,
+      color: scheme.onSurfaceVariant,
+    );
+
+    final TextStyle estiloTitulo = TextStyle(
+      fontSize: fontSizeTitulo,
+      fontWeight: FontWeight.bold,
+      color: scheme.onSurface,
     );
 
     return Dialog(
@@ -59,6 +105,7 @@ class DialogoAcercaDe extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Icono superior
                 Icon(
                   Icons.menu_book,
                   size: MedidorPantalla.valorAdaptable(
@@ -70,6 +117,7 @@ class DialogoAcercaDe extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
+                // Título
                 Text(
                   'Biblia devocional MG',
                   style: TextStyle(
@@ -87,6 +135,7 @@ class DialogoAcercaDe extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
 
+                // Versión
                 Text(
                   'Versión 1.6.0',
                   style: TextStyle(
@@ -101,6 +150,7 @@ class DialogoAcercaDe extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
+                // Descripción
                 Text(
                   'Una aplicación diseñada para acercarte a la Palabra '
                   'de Dios de una manera sencilla, rápida y sin distracciones.',
@@ -116,6 +166,7 @@ class DialogoAcercaDe extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
+                // Autor
                 Text(
                   'Desarrollado por Maikel González Guadarrama',
                   style: TextStyle(
@@ -129,7 +180,88 @@ class DialogoAcercaDe extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
+                const SizedBox(height: 14),
+
+                // -------------------------------------------------------
+                // FUENTES BÍBLICAS — centrado, sin subtítulo
+                // -------------------------------------------------------
+
+                // Reina Valera Gómez (RVG) — ACTIVA en 1.0.0
+                Text('Reina Valera Gómez (RVG)', style: estiloTitulo),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: estiloTexto,
+                    children: _resaltar(
+                      '© 2004, 2010, 2023 Dr. Humberto Gómez Caballero\n'
+                      'Licencia CC BY-NC-ND 4.0\n'
+                      'creativecommons.org/licenses/by-nc-nd/4.0/',
+                    ),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 8),
+
+                // =======================================================
+                // SECCIONES OCULTAS EN 1.0.0
+                // Se activarán en versiones futuras:
+                //   - 2.0: Jubilee Bible 2000 (JUB) y UKJV (inglés)
+                //   - 3.0: 新標點和合本神版 (CUV) (chino)
+                // Para activar una sección, descomenta su bloque completo.
+                // =======================================================
+
+                /*
+                // -------------------------------------------------------
+                // Jubilee Bible 2000 (JUB) — Activar en 2.0
+                // -------------------------------------------------------
+                Text('Jubilee Bible 2000 (JUB)', style: estiloTitulo),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: estiloTexto,
+                    children: _resaltar(
+                      '© 2000-2021 Ransom Press International\n'
+                      'Uso gratuito no comercial. El contenido no debe ser alterado.',
+                    ),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+
+                // -------------------------------------------------------
+                // Updated King James Version (UKJV) — Activar en 2.0
+                // -------------------------------------------------------
+                Text('Updated King James Version (UKJV)', style: estiloTitulo),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: estiloTexto,
+                    children: [
+                      const TextSpan(text: 'Dominio público · '),
+                      const TextSpan(text: '"I love Jesus (UKJV)."'),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+
+                // -------------------------------------------------------
+                // 新標點和合本神版 (CUV) — Activar en 3.0
+                // -------------------------------------------------------
+                Text('新標點和合本神版 (繁體)', style: estiloTitulo),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: estiloTexto,
+                    children: _resaltar(
+                      'Dominio público (Public Domain)\n'
+                      'Chinese Union Version with New Punctuation (Shen Edition, Traditional)',
+                    ),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                */
               ],
             ),
           ),

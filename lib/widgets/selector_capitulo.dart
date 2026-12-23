@@ -46,14 +46,10 @@ class SelectorCapitulo extends StatelessWidget {
               softWrap: false,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style:
-                  (compacto
-                          ? Theme.of(context).textTheme.titleMedium
-                          : Theme.of(context).textTheme.titleLarge)
-                      ?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: scheme.primary,
-                      ),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: scheme.primary,
+              ),
             ),
           ),
         ),
@@ -89,7 +85,8 @@ class BarraCapituloDebajoAppBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       color: Colors.transparent,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      // Espaciado de barra nombre del libro
+      padding: const EdgeInsets.fromLTRB(12, 13, 12, 0),
       child: Center(
         child: SelectorCapitulo(
           etiqueta: etiqueta!,

@@ -34,6 +34,9 @@ Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una
 
 ## Preguntas frecuentes
 
+- **¿Cuál es el nombre de la aplicación?**
+  La aplicación se llama "Biblia devocional MG". Solo se la llama "Biblia MG" cuando se requiere un nombre corto. Las letras "MG" no se refieren al nombre de ninguna versión bíblica contenida en el proyecto, sino a las iniciales del nombre del creador de la aplicación (MG = Maikel González).
+  
 - **¿Por qué no está disponible para iOS o Mac?**
   Porque requiere tener una Mac y un iPhone, y yo no los tengo. Además, se necesita pagar una cuenta de desarrollador, lo cual no puedo hacer desde mi país (Cuba). Si en un futuro pudiera superar estas barreras, con gusto crearé una versión para estos sistemas.
 
@@ -52,9 +55,6 @@ Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una
   En Android 4.4.4 (API 19) el plugin falla directamente al inicializarse porque usa métodos que solo existen desde API 21. En Linux el plugin no tiene soporte, por lo que la función no está disponible en absoluto.
 
   Ninguno de estos problemas se resuelve desde el código de la aplicación, porque están en la capa del sistema operativo y del fabricante. La función fallaba aproximadamente el 90 % de las veces en Android, así que se decidió retirarla: una función que no funciona genera más frustración que su ausencia.
-
-- **¿Por qué el tamaño de la aplicación es un poco mayor de lo esperado?**
-  Porque fue creada en Flutter y contiene un código capaz de adaptarse a cualquier pantalla o sistema en lugar de optimizarse para un solo sistema operativo. Además de esto, contiene funciones como la búsqueda en tiempo real y el uso de gestos que añaden un peso extra.
 
 ## Licencia
 
