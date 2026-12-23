@@ -1,5 +1,5 @@
 import 'package:biblia_devocional_mg/otros/repositorio_biblia.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _PasoSeleccion { libros, capitulos, versiculos }
 

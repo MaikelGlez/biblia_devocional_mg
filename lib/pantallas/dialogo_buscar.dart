@@ -4,7 +4,7 @@ import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
 import 'package:biblia_devocional_mg/otros/repositorio_biblia.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_elegir_pasaje.dart';
 import 'package:biblia_devocional_mg/otros/utilidades_texto.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DialogoBuscar extends StatefulWidget {
   const DialogoBuscar({super.key});

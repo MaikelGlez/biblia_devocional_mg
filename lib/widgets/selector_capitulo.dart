@@ -1,6 +1,6 @@
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
 import 'package:biblia_devocional_mg/widgets/mi_boton_icono.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SelectorCapitulo extends StatelessWidget {
   final String etiqueta;

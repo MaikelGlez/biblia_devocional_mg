@@ -5,7 +5,7 @@ import 'package:biblia_devocional_mg/pantallas/dialogo_acerca_de.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_donacion.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_valorar.dart';
 import 'package:biblia_devocional_mg/widgets/texto_versiculo.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PantallaConfiguracion extends StatelessWidget {

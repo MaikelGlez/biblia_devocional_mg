@@ -1,5 +1,5 @@
 import 'package:biblia_devocional_mg/otros/utilidades_texto.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _TipoSegmento { normal, cursiva, rojo, tituloInline }
 

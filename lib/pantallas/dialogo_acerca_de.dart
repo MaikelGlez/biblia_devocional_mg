@@ -1,5 +1,5 @@
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DialogoAcercaDe extends StatelessWidget {
   const DialogoAcercaDe({super.key});

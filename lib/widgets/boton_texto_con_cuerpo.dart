@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BotonTextoConCuerpo extends StatelessWidget {
   final Widget child; // Acepta cualquier widget, no solo un String

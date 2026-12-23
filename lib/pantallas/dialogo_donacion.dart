@@ -1,7 +1,7 @@
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_qr.dart';
 import 'package:biblia_devocional_mg/widgets/boton_texto_con_cuerpo.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class DialogoDonacion extends StatelessWidget {
