@@ -48,6 +48,14 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   /// a hacer scroll.
   static const Duration _duracionPulsacionLarga = Duration(milliseconds: 700);
 
+  /// Acumulador del delta de scroll para Ctrl+rueda (zoom de letra).
+  /// Se reinicia cuando se suelta Ctrl.
+  double _acumuladorZoom = 0;
+
+  /// Cantidad de "delta de scroll" necesaria para cambiar 1 punto de letra.
+  /// Ajústalo si lo notas demasiado sensible (súbelo) o lento (bájalo).
+  static const double _umbralScrollZoom = 60.0;
+
   PasajeSeleccionado? _pasajeActual;
   bool _esPantallaCompleta = false;
   bool _cambiandoPantallaCompleta = false;
@@ -125,6 +133,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         _ctrlTeclaAbajo = true;
       } else if (event is KeyUpEvent) {
         _ctrlTeclaAbajo = false;
+        _acumuladorZoom = 0; // Reinicia el acumulador al soltar Ctrl.
       }
     }
 
@@ -582,6 +591,64 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     _ultimoVersiculoArrastrado = null;
   }
 
+  // ---------------------------------------------------------------------------
+  // ZOOM CON CTRL + RUEDA (Linux / PC)
+  // ---------------------------------------------------------------------------
+
+  /// Recibe eventos de señal de puntero (rueda del ratón, touchpad).
+  /// Solo actúa si Ctrl está pulsado; en ese caso "consume" el evento a través
+  /// del [PointerSignalResolver] para que el Scrollable no se desplace mientras
+  /// cambia el tamaño de letra.
+  ///
+  /// IMPORTANTE: este Listener se coloca DENTRO del SingleChildScrollView.
+  /// Al estar más adentro en el árbol de hit-test, se ejecuta antes que el
+  /// propio Scrollable y registra primero en el resolver → gana el evento.
+  void _alRecibirSenalPuntero(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (!_esPlataformaEscritorio) return;
+
+    if (!_ctrlEstaPulsado) {
+      // Sin Ctrl: dejamos que el scroll normal funcione. Limpiamos el
+      // acumulador para que el próximo Ctrl+scroll empiece de cero.
+      _acumuladorZoom = 0;
+      return;
+    }
+
+    if (event.scrollDelta.dy == 0) return;
+
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      _alResolverSenalPuntero,
+    );
+  }
+
+  void _alResolverSenalPuntero(PointerSignalEvent event) {
+    if (event is PointerScrollEvent) {
+      _procesarScrollZoom(event);
+    }
+  }
+
+  void _procesarScrollZoom(PointerScrollEvent event) {
+    _acumuladorZoom += event.scrollDelta.dy;
+
+    final pasos = (_acumuladorZoom / _umbralScrollZoom).truncate();
+    if (pasos == 0) return;
+
+    _acumuladorZoom -= pasos * _umbralScrollZoom;
+
+    // Scroll hacia abajo (delta > 0) → reducir letra.
+    // Scroll hacia arriba (delta < 0) → aumentar letra.
+    final nuevoValor = (tamanoLetraNotifier.value - pasos * tamanoLetraPaso)
+        .clamp(tamanoLetraMinimo, tamanoLetraMaximo);
+
+    if (nuevoValor == tamanoLetraNotifier.value) return;
+
+    tamanoLetraNotifier.value = nuevoValor;
+    guardarTamanoLetraEnPrefs(nuevoValor);
+  }
+
+  // ---------------------------------------------------------------------------
+
   Future<void> _copiarVersiculosSeleccionados() async {
     final pasaje = _pasajeActual;
     if (pasaje == null || _versiculosSeleccionados.isEmpty) return;
@@ -779,8 +846,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final clave = _clavesVersiculos.putIfAbsent(v.versiculo, () => GlobalKey());
     final estaSeleccionado = _versiculosSeleccionados.contains(v.versiculo);
 
-    // Separación adaptativa: en móvil como hasta ahora; en PC se reduce
-    // porque los versículos suelen caber en una sola línea.
+    // Separación adaptativa: en móvil se mantiene igual que antes; en PC se
+    // reduce porque la mayoría de versículos caben en una sola línea y el
+    // hueco de 20 px se veía excesivo.
     final double separacionInferior = MedidorPantalla.valorAdaptable(
       context,
       movil: 8.0,
@@ -799,8 +867,12 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         color: estaSeleccionado ? colorSombreadoSeleccion : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: GestureDetector(
+          // Captura toques en toda la superficie del versículo sin feedback
+          // visual (a diferencia de InkWell, que dejaba un pequeño destello
+          // bajo el dedo).
           behavior: HitTestBehavior.opaque,
           onTap: () => _alTocarVersiculo(v.versiculo),
+          // El onLongPress lo maneja el RawGestureDetector exterior (700 ms).
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 8,
@@ -901,44 +973,52 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
               child: ValueListenableBuilder<double>(
                 valueListenable: tamanoLetraNotifier,
                 builder: (context, tamanoLetra, _) {
-                  return RawGestureDetector(
-                    gestures: {
-                      LongPressGestureRecognizer:
-                          GestureRecognizerFactoryWithHandlers<
-                            LongPressGestureRecognizer
-                          >(
-                            () => LongPressGestureRecognizer(
-                              duration: _duracionPulsacionLarga,
-                            ),
-                            (LongPressGestureRecognizer instance) {
-                              instance.onLongPressStart =
-                                  (LongPressStartDetails details) {
-                                    final versiculo =
-                                        _encontrarVersiculoEnPosicionGlobal(
-                                          details.globalPosition,
+                  return Listener(
+                    // Listener DENTRO del SingleChildScrollView: registra
+                    // primero en el PointerSignalResolver y gana el evento
+                    // Ctrl+scroll para hacer zoom sin desplazar la página.
+                    onPointerSignal: _alRecibirSenalPuntero,
+                    child: RawGestureDetector(
+                      gestures: {
+                        LongPressGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              LongPressGestureRecognizer
+                            >(
+                              () => LongPressGestureRecognizer(
+                                duration: _duracionPulsacionLarga,
+                              ),
+                              (LongPressGestureRecognizer instance) {
+                                instance.onLongPressStart =
+                                    (LongPressStartDetails details) {
+                                      final versiculo =
+                                          _encontrarVersiculoEnPosicionGlobal(
+                                            details.globalPosition,
+                                          );
+                                      if (versiculo != null) {
+                                        _alMantenerPresionadoVersiculo(
+                                          versiculo,
                                         );
-                                    if (versiculo != null) {
-                                      _alMantenerPresionadoVersiculo(versiculo);
-                                    }
-                                  };
-                            },
+                                      }
+                                    };
+                              },
+                            ),
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ...versiculos.map(
+                            (v) => _construirItemVersiculo(
+                              v: v,
+                              mostrarRojo: mostrarRojo,
+                              tamanoLetra: tamanoLetra,
+                              colorNumeroVersiculo: colorNumeroVersiculo,
+                              colorSombreadoSeleccion: colorSombreadoSeleccion,
+                            ),
                           ),
-                    },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ...versiculos.map(
-                          (v) => _construirItemVersiculo(
-                            v: v,
-                            mostrarRojo: mostrarRojo,
-                            tamanoLetra: tamanoLetra,
-                            colorNumeroVersiculo: colorNumeroVersiculo,
-                            colorSombreadoSeleccion: colorSombreadoSeleccion,
-                          ),
-                        ),
-                        if (mostrarSizedBoxExtra && versiculos.isNotEmpty)
-                          SizedBox(height: tamanoLetra * 1.1),
-                      ],
+                          if (mostrarSizedBoxExtra && versiculos.isNotEmpty)
+                            SizedBox(height: tamanoLetra * 1.1),
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -1071,6 +1151,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
             if (!tieneFoco) {
               _ctrlTeclaAbajo = false;
               _shiftTeclaAbajo = false;
+              _acumuladorZoom = 0;
             }
           },
           child: Scaffold(
