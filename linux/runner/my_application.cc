@@ -101,6 +101,16 @@ static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+      GdkGeometry geometry;
+geometry.min_width = 600;
+geometry.min_height = 400;
+
+gtk_window_set_geometry_hints(
+    GTK_WINDOW(window),
+    nullptr,
+    &geometry,
+    GDK_HINT_MIN_SIZE
+);
 
   apply_window_icons(window);
 
@@ -131,7 +141,7 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "Biblia devocional MG");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_maximize(GTK_WINDOW(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

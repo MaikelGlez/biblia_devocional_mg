@@ -410,6 +410,9 @@ class _DialogoBuscarState extends State<DialogoBuscar> {
                   '${item.libro.nombre} ${item.capitulo.numero}:${item.versiculo.versiculo}';
 
               return InkWell(
+                splashFactory: NoSplash.splashFactory, // elimina la onda
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => Navigator.of(context).pop(item),
                 child: Padding(

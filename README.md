@@ -12,33 +12,31 @@ This is a project to read and reflect on the Word of God. It offers a digital Bi
   - **Updated King James Version (UKJV)** — English, public domain
   - **新標點和合本神版 (CUV, Shen Edition, Traditional)** — Chinese, public domain
 - One hundred percent free, with no ads or premium features.
-- Available for Android, Linux and Windows.
+- Available for Android and Linux.
 - Minimalist but not simple.
 - Real-time search.
 - Ability to bookmark verses.
 - Ability to adapt to any screen size or orientation.
 - Light and dark modes.
-- Touch response for zoom, distraction-free mode and chapter switching.
+- Touch response for distraction-free mode and chapter switching.
 
 ## Roadmap
 
 - **Version 1.0.0:** Only the Reina Valera Gómez (RVG) text, with a Spanish interface.
 - **Version 2.0:** Add Jubilee Bible 2000 (JUB) and Updated King James Version (UKJV), plus an English interface option.
-- **Version 3.0:** Add 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional), plus a Chinese interface option.
+- **Version 2.5:** Add 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional), plus a Chinese interface option.
 
 ## Installation
 
-- **Android**: download from the Play Store.
-- **Windows**: download from https://github.com/MaikelGlez/biblia_devocional_mg
-- **Linux**: available at https://github.com/MaikelGlez/biblia_devocional_mg
+- **Android**: download the APK from [GitHub Releases](https://github.com/MaikelGlez/biblia_devocional_mg/releases/latest).
+  - `BibliaDevocionalMG-<version>-universal.apk` works on any Android device.
+  - `BibliaDevocionalMG-<version>-arm64-v8a.apk` is smaller and only for modern 64-bit phones.
+- **Linux**: download the tar.gz from the same [Releases](https://github.com/MaikelGlez/biblia_devocional_mg/releases/latest) page.
 
 ## Frequently Asked Questions
 
 - **What is the name of the application?**
   The application is called "Biblia devocional MG". It is only called "Biblia MG" when a short name is required. The letters "MG" do not refer to the name of any Bible version included in the project, but to the initials of the name of the application's creator (MG = Maikel González).
-
-- **Why isn't it available for iOS or Mac?**
-  Because it requires having a Mac and an iPhone, and I don't have them. Also, you need to pay for a developer account, which I cannot do from my country (Cuba). If in the future I could overcome these barriers, I would gladly create a version for those systems.
 
 - **Why these Bible versions and not others?**
   Our idea is to create a devotional Bible reading application that reaches the greatest possible number of people, without turning it into an endless list of Bibles and languages. That is why we include Bibles in Spanish (because it is the author's language), English (because it is the most widely distributed language and the second language of many people), and Chinese (because it is the most spoken language, even though its use is mainly concentrated in China).
@@ -55,6 +53,9 @@ This is a project to read and reflect on the Word of God. It offers a digital Bi
   On Android 4.4.4 (API 19) the plugin fails directly on initialization because it uses methods that only exist since API 21. On Linux the plugin has no support, so the feature is not available at all.
 
   None of these problems can be solved from the application's code, because they live in the operating system and manufacturer layer. The feature failed about 90% of the time on Android, so it was decided to remove it: a feature that does not work is more frustrating than its absence.
+
+- **Why not add daily promises and Bible games?**
+  Because we want the application to be as simple as possible and free of distractions, to encourage an encounter with God.
 
 ## License
 

@@ -1,7 +1,7 @@
 import 'package:biblia_devocional_mg/otros/utilidades_texto.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _TipoSegmento { normal, cursiva, rojo, tituloInline }
+enum _TipoSegmento { normal, cursiva, rojo, rojoCursiva, tituloInline }
 
 class _Segmento {
   final String texto;
@@ -15,6 +15,10 @@ class _Segmento {
 ///   `[palabra]`  → cursiva   (palabras añadidas por el traductor)
 ///   `<palabra>`  → rojo      (palabras de Cristo; opcional según "mostrarRojo")
 ///   `«palabra»`  → título    (títulos de Salmos y algunos del NT)
+///
+/// Los marcadores pueden anidarse. Por ejemplo:
+///   `<palabra [añadida] de Cristo>` se renderiza en rojo, con
+///   `añadida` además en cursiva.
 ///
 /// Si `palabrasResaltadas` no está vacío, entra en **modo búsqueda**: elimina
 /// todos los marcadores y resalta las palabras indicadas en `colorResaltado`.
@@ -44,53 +48,88 @@ class TextoVersiculo extends StatelessWidget {
     this.overflow,
   });
 
-  static final RegExp _patronMarcadores = RegExp(
-    r'\[([^\]]+)\]|<([^>]+)>|«([^»]+)»',
-  );
-
   static final Map<String, List<_Segmento>> _cacheSegmentos = {};
 
+  /// Parser por estado: recorre el texto carácter a carácter llevando la
+  /// cuenta de cuántos marcadores de cada tipo están abiertos. Esto permite
+  /// anidamiento (`[` dentro de `<>`, por ejemplo) sin perder información.
   static List<_Segmento> _parsearSegmentos(String texto) {
     return _cacheSegmentos.putIfAbsent(texto, () {
+      // Camino rápido: sin marcadores.
       if (!texto.contains('[') &&
           !texto.contains('<') &&
           !texto.contains('«')) {
         return [_Segmento(texto, _TipoSegmento.normal)];
       }
+
       final segmentos = <_Segmento>[];
-      int ultimo = 0;
-      for (final match in _patronMarcadores.allMatches(texto)) {
-        if (match.start > ultimo) {
-          segmentos.add(
-            _Segmento(
-              texto.substring(ultimo, match.start),
-              _TipoSegmento.normal,
-            ),
-          );
+      final buffer = StringBuffer();
+      int profundidadCursiva = 0;
+      int profundidadRojo = 0;
+      int profundidadTitulo = 0;
+
+      void volcar() {
+        if (buffer.isEmpty) return;
+        final contenido = buffer.toString();
+        buffer.clear();
+        final _TipoSegmento tipo;
+        if (profundidadRojo > 0 && profundidadCursiva > 0) {
+          tipo = _TipoSegmento.rojoCursiva;
+        } else if (profundidadRojo > 0) {
+          tipo = _TipoSegmento.rojo;
+        } else if (profundidadTitulo > 0) {
+          tipo = _TipoSegmento.tituloInline;
+        } else if (profundidadCursiva > 0) {
+          tipo = _TipoSegmento.cursiva;
+        } else {
+          tipo = _TipoSegmento.normal;
         }
-        if (match.group(1) != null) {
-          segmentos.add(_Segmento(match.group(1)!, _TipoSegmento.cursiva));
-        } else if (match.group(2) != null) {
-          segmentos.add(_Segmento(match.group(2)!, _TipoSegmento.rojo));
-        } else if (match.group(3) != null) {
-          segmentos.add(_Segmento(match.group(3)!, _TipoSegmento.tituloInline));
+        segmentos.add(_Segmento(contenido, tipo));
+      }
+
+      for (final rune in texto.runes) {
+        final ch = String.fromCharCode(rune);
+        switch (ch) {
+          case '[':
+            volcar();
+            profundidadCursiva++;
+            break;
+          case ']':
+            volcar();
+            if (profundidadCursiva > 0) profundidadCursiva--;
+            break;
+          case '<':
+            volcar();
+            profundidadRojo++;
+            break;
+          case '>':
+            volcar();
+            if (profundidadRojo > 0) profundidadRojo--;
+            break;
+          case '«':
+            volcar();
+            profundidadTitulo++;
+            break;
+          case '»':
+            volcar();
+            if (profundidadTitulo > 0) profundidadTitulo--;
+            break;
+          default:
+            buffer.write(ch);
         }
-        ultimo = match.end;
       }
-      if (ultimo < texto.length) {
-        segmentos.add(_Segmento(texto.substring(ultimo), _TipoSegmento.normal));
-      }
+      volcar();
       return segmentos;
     });
   }
 
+  /// Elimina todos los marcadores, incluidos los anidados. Ahora se apoya
+  /// en el parser para que sea consistente con el renderizado.
   static String _eliminarMarcadores(String texto) {
     if (!texto.contains('[') && !texto.contains('<') && !texto.contains('«')) {
       return texto;
     }
-    return texto.replaceAllMapped(_patronMarcadores, (m) {
-      return m.group(1) ?? m.group(2) ?? m.group(3) ?? '';
-    });
+    return _parsearSegmentos(texto).map((s) => s.texto).join();
   }
 
   /// Rojo tenue adaptado al tema. Público para que la pantalla de
@@ -213,6 +252,14 @@ class TextoVersiculo extends StatelessWidget {
           return TextSpan(
             text: seg.texto,
             style: mostrarRojo ? TextStyle(color: colorRojo) : null,
+          );
+        case _TipoSegmento.rojoCursiva:
+          return TextSpan(
+            text: seg.texto,
+            style: TextStyle(
+              fontStyle: FontStyle.italic,
+              color: mostrarRojo ? colorRojo : null,
+            ),
           );
         case _TipoSegmento.tituloInline:
           return TextSpan(

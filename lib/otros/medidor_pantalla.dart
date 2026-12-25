@@ -24,6 +24,23 @@ class MedidorPantalla {
     return MediaQuery.sizeOf(context);
   }
 
+  /// Indica si la pantalla es grande SIN requerir un [BuildContext].
+  ///
+  /// Útil en `main()` o en cargas previas a `runApp()`, cuando aún no existe
+  /// el árbol de widgets. Usa la primera vista disponible del PlatformDispatcher.
+  ///
+  /// Requiere que `WidgetsFlutterBinding.ensureInitialized()` se haya llamado
+  /// antes (SharedPreferences también lo necesita, así que en la práctica ya
+  /// está garantizado).
+  static bool esPantallaGrandeSinContexto() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return false;
+    final view = views.first;
+    final size = view.physicalSize / view.devicePixelRatio;
+    final ladoCorto = size.width < size.height ? size.width : size.height;
+    return ladoCorto >= anchoMinimoPantallaGrande;
+  }
+
   /// Devuelve el lado más corto de la pantalla.
   ///
   /// En un móvil suele ser el ancho cuando está vertical y la altura cuando

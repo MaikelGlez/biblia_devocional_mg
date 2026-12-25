@@ -1,7 +1,7 @@
 name: biblia_devocional_mg
 description: "Biblia devocional MG"
 publish_to: 'none'
-version: 1.6.0
+version: 1.6.0+1
 
 environment:
   sdk: ^3.13.7

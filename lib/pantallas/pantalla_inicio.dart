@@ -779,21 +779,33 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final clave = _clavesVersiculos.putIfAbsent(v.versiculo, () => GlobalKey());
     final estaSeleccionado = _versiculosSeleccionados.contains(v.versiculo);
 
+    // Separación adaptativa: en móvil como hasta ahora; en PC se reduce
+    // porque los versículos suelen caber en una sola línea.
+    final double separacionInferior = MedidorPantalla.valorAdaptable(
+      context,
+      movil: 8.0,
+      grande: 2.0,
+    );
+    final double paddingVertical = MedidorPantalla.valorAdaptable(
+      context,
+      movil: 6.0,
+      grande: 2.0,
+    );
+
     return Padding(
       key: clave,
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: separacionInferior),
       child: Material(
         color: estaSeleccionado ? colorSombreadoSeleccion : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: GestureDetector(
-          // Captura toques en toda la superficie del versículo sin feedback
-          // visual (a diferencia de InkWell, que dejaba un pequeño destello
-          // bajo el dedo).
           behavior: HitTestBehavior.opaque,
           onTap: () => _alTocarVersiculo(v.versiculo),
-          // El onLongPress lo maneja el RawGestureDetector exterior (700 ms).
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: paddingVertical,
+            ),
             child: TextoVersiculo(
               numero: v.versiculo,
               texto: v.texto,
