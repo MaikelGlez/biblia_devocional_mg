@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 // 1. Color semilla
-final Color colorSemilla = const Color(0xFFFFA726);
+final Color colorSemilla = const Color.fromARGB(255, 197, 130, 30);
 
 // =========================================================================
 // HELPERS DE COLOR (a nivel de archivo, importables desde cualquier pantalla)

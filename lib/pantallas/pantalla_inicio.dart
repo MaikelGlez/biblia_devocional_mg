@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:biblia_devocional_mg/otros/formateador_cita_biblica.dart';
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
@@ -12,8 +11,8 @@ import 'package:biblia_devocional_mg/pantallas/dialogo_buscar.dart';
 import 'package:biblia_devocional_mg/pantallas/dialogo_elegir_pasaje.dart';
 import 'package:biblia_devocional_mg/pantallas/pantalla_configuracion.dart';
 import 'package:biblia_devocional_mg/widgets/barra_seleccion_versiculos.dart';
-import 'package:biblia_devocional_mg/widgets/fila_citas_fijadas.dart';
 import 'package:biblia_devocional_mg/widgets/mi_boton_icono.dart';
+import 'package:biblia_devocional_mg/widgets/panel_citas_fijadas.dart';
 import 'package:biblia_devocional_mg/widgets/selector_capitulo.dart';
 import 'package:biblia_devocional_mg/widgets/texto_versiculo.dart';
 import 'package:flutter/foundation.dart';
@@ -40,34 +39,26 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   static const String _claveUltimoLibro = 'ultimo_pasaje_libro';
   static const String _claveUltimoCapitulo = 'ultimo_pasaje_capitulo';
   static const String _claveUltimoVersiculo = 'ultimo_pasaje_versiculo';
-  static const String _claveCitasFijadas = 'citas_fijadas_lista';
-  static const String _claveFilaPinVisible = 'fila_pin_visible';
+  bool _panelCitasAbierto = false;
 
-  /// Duración mínima de la pulsación larga para seleccionar un versículo.
-  /// 700 ms (vs 500 ms por defecto) evita disparos accidentales al empezar
-  /// a hacer scroll.
   static const Duration _duracionPulsacionLarga = Duration(milliseconds: 700);
-
-  /// Acumulador del delta de scroll para Ctrl+rueda (zoom de letra).
-  /// Se reinicia cuando se suelta Ctrl.
   double _acumuladorZoom = 0;
-
-  /// Cantidad de "delta de scroll" necesaria para cambiar 1 punto de letra.
-  /// Ajústalo si lo notas demasiado sensible (súbelo) o lento (bájalo).
   static const double _umbralScrollZoom = 60.0;
 
   PasajeSeleccionado? _pasajeActual;
   bool _esPantallaCompleta = false;
   bool _cambiandoPantallaCompleta = false;
 
-  bool _mostrarFilaPin = false;
   List<CitaFijadaItem> _citasFijadas = const [];
-
   List<LibroBiblia> _todosLosLibros = [];
 
   final ScrollController _controladorScroll = ScrollController();
-  final GlobalKey _claveViewportScroll = GlobalKey();
+  final ScrollController _controladorScrollCitas = ScrollController();
   final Map<int, GlobalKey> _clavesVersiculos = {};
+
+  final GlobalKey _claveBotonFijar = GlobalKey();
+  final GlobalKey _claveBotonBuscar = GlobalKey();
+  final GlobalKey _claveBotonElegirPasaje = GlobalKey();
 
   final FocusNode _nodoFocoTeclado = FocusNode(debugLabel: 'lector_biblia');
   bool _ctrlTeclaAbajo = false;
@@ -97,6 +88,12 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         defaultTargetPlatform == TargetPlatform.macOS;
   }
 
+  bool get _esEscritorioLinuxWindows {
+    if (kIsWeb) return false;
+    return defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.windows;
+  }
+
   bool get _ctrlEstaPulsado {
     if (_ctrlTeclaAbajo) return true;
     final teclado = HardwareKeyboard.instance;
@@ -119,6 +116,14 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
 
   KeyEventResult _manejarEventoTeclado(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
+
+    if (event is KeyDownEvent && key == LogicalKeyboardKey.escape) {
+      if (_modoSeleccionActivo) {
+        _limpiarSeleccion();
+        return KeyEventResult.handled;
+      }
+    }
+
     final esCtrl =
         key == LogicalKeyboardKey.controlLeft ||
         key == LogicalKeyboardKey.controlRight ||
@@ -133,7 +138,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         _ctrlTeclaAbajo = true;
       } else if (event is KeyUpEvent) {
         _ctrlTeclaAbajo = false;
-        _acumuladorZoom = 0; // Reinicia el acumulador al soltar Ctrl.
+        _acumuladorZoom = 0;
       }
     }
 
@@ -170,21 +175,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final nombreLibroGuardado = prefs.getString(_claveUltimoLibro);
     final numeroCapGuardado = prefs.getInt(_claveUltimoCapitulo);
     final numeroVerGuardado = prefs.getInt(_claveUltimoVersiculo);
-    await prefs.setBool(_claveFilaPinVisible, false);
-    final jsonCitas = prefs.getString(_claveCitasFijadas);
-
-    List<CitaFijadaItem> citasCargadas = const [];
-    if (jsonCitas != null && jsonCitas.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(jsonCitas) as List<dynamic>;
-        citasCargadas = decoded
-            .map((e) => CitaFijadaItem.fromJson(e as Map<String, dynamic>))
-            .where((c) => c.etiqueta.isNotEmpty && c.libroNombre.isNotEmpty)
-            .toList();
-      } catch (_) {
-        citasCargadas = const [];
-      }
-    }
+    final citasCargadas = await AlmacenCitasFijadas.cargar();
 
     PasajeSeleccionado? pasajeInicial;
 
@@ -236,7 +227,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     setState(() {
       _todosLosLibros = libros;
       _citasFijadas = citasCargadas;
-      _mostrarFilaPin = false;
     });
 
     if (pasajeInicial != null) {
@@ -251,46 +241,116 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     await prefs.setInt(_claveUltimoVersiculo, pasaje.versiculo.versiculo);
   }
 
-  Future<void> _guardarCitasFijadas() async {
-    final prefs = await SharedPreferences.getInstance();
-    final codificado = jsonEncode(
-      _citasFijadas.map((c) => c.toJson()).toList(),
-    );
-    await prefs.setString(_claveCitasFijadas, codificado);
-    await prefs.setBool(_claveFilaPinVisible, _mostrarFilaPin);
-  }
+  double _calcularOffsetXPc(
+    BuildContext context,
+    GlobalKey claveBoton, {
+    required double anchoContenido,
+    double margenBorde = 12.0,
+  }) {
+    final box = claveBoton.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return 0.0;
 
-  Future<void> _alternarFilaPin() async {
-    setState(() {
-      _mostrarFilaPin = !_mostrarFilaPin;
-    });
-    await _guardarCitasFijadas();
-  }
+    final centroBotonX =
+        box.localToGlobal(Offset.zero).dx + (box.size.width / 2);
+    final anchoPantalla = MediaQuery.sizeOf(context).width;
+    final centroPantallaX = anchoPantalla / 2;
 
-  VersiculoBiblia? _obtenerPrimerVersiculoVisibleActual() {
-    final pasaje = _pasajeActual;
-    if (pasaje == null || pasaje.capitulo.versiculos.isEmpty) return null;
+    double dx = centroBotonX - centroPantallaX;
 
-    final versiculos = pasaje.capitulo.versiculos;
-    final indice = _obtenerIndicePrimerVersiculoVisible(versiculos);
-    if (indice >= 0 && indice < versiculos.length) {
-      return versiculos[indice];
+    final izquierdaFinal = centroPantallaX + dx - (anchoContenido / 2);
+    final derechaFinal = centroPantallaX + dx + (anchoContenido / 2);
+
+    if (izquierdaFinal < margenBorde) {
+      dx += margenBorde - izquierdaFinal;
+    } else if (derechaFinal > anchoPantalla - margenBorde) {
+      dx -= derechaFinal - (anchoPantalla - margenBorde);
     }
-    return versiculos.first;
+
+    return dx;
   }
 
-  Future<void> _agregarCitaActualAFijadas() async {
+  Future<T?> _mostrarDialogoSobreBoton<T>({
+    required GlobalKey claveBoton,
+    required double anchoEstimadoPc,
+    required WidgetBuilder builder,
+  }) {
+    return showDialog<T>(
+      context: context,
+      barrierColor: Colors.transparent, // Elimina sambreado tras la ventana
+      builder: (dialogContext) {
+        final esPantallaGrande = MedidorPantalla.esPantallaGrande(
+          dialogContext,
+        );
+        final contenido = builder(dialogContext);
+        if (!esPantallaGrande) {
+          return contenido;
+        }
+
+        final dx = _calcularOffsetXPc(
+          dialogContext,
+          claveBoton,
+          anchoContenido: anchoEstimadoPc,
+        );
+
+        return Transform.translate(offset: Offset(dx, 0), child: contenido);
+      },
+    );
+  }
+
+  Future<void> _abrirPanelCitasFijadas() async {
+    if (_panelCitasAbierto) return;
+
+    _panelCitasAbierto = true;
+    try {
+      await mostrarPanelCitasFijadas(
+        context: context,
+        claveBotonAncla: _claveBotonFijar,
+        controladorScroll: _controladorScrollCitas,
+        citas: _citasFijadas,
+        onEliminar: _eliminarCitaFijada,
+        onAbrirCita: _abrirCitaFijadaEnVisor,
+      );
+    } finally {
+      if (mounted) {
+        _panelCitasAbierto = false;
+      }
+    }
+  }
+
+  List<VersiculoBiblia> _obtenerVersiculosSeleccionadosOrdenados() {
     final pasaje = _pasajeActual;
-    final primerVisible = _obtenerPrimerVersiculoVisibleActual();
-    if (pasaje == null || primerVisible == null) return;
+    if (pasaje == null || _versiculosSeleccionados.isEmpty) return const [];
+
+    final seleccionados =
+        pasaje.capitulo.versiculos
+            .where((v) => _versiculosSeleccionados.contains(v.versiculo))
+            .toList()
+          ..sort((a, b) => a.versiculo.compareTo(b.versiculo));
+    return seleccionados;
+  }
+
+  Future<void> _fijarVersiculosSeleccionados() async {
+    final pasaje = _pasajeActual;
+    final seleccionados = _obtenerVersiculosSeleccionadosOrdenados();
+    if (pasaje == null || seleccionados.isEmpty) return;
+
+    final primerVersiculo = seleccionados.first.versiculo;
+    final textoCompleto = FormateadorCitaBiblica.construirTextoParaPortapapeles(
+      libro: pasaje.libro,
+      numeroCapitulo: pasaje.capitulo.numero,
+      versiculosSeleccionados: seleccionados,
+    );
 
     final abrev = FormateadorCitaBiblica.obtenerAbreviaturaLibro(pasaje.libro);
-    final etiqueta =
-        '$abrev ${pasaje.capitulo.numero}:${primerVisible.versiculo}';
+    final rango = FormateadorCitaBiblica.formatearRangoVersiculos(
+      seleccionados.map((v) => v.versiculo).toList(),
+    );
+    final etiqueta = '$abrev ${pasaje.capitulo.numero}:$rango';
     final claveUnica =
-        '${pasaje.libro.nombre}_${pasaje.capitulo.numero}_${primerVisible.versiculo}';
+        '${pasaje.libro.nombre}_${pasaje.capitulo.numero}_$rango';
 
     if (_citasFijadas.any((c) => c.claveUnica == claveUnica)) {
+      _limpiarSeleccion();
       return;
     }
 
@@ -299,24 +359,28 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       etiqueta: etiqueta,
       libroNombre: pasaje.libro.nombre,
       capitulo: pasaje.capitulo.numero,
-      versiculo: primerVisible.versiculo,
+      versiculo: primerVersiculo,
+      textoCopiado: textoCompleto,
     );
 
+    final actualizada = [..._citasFijadas, nuevaCita];
     setState(() {
-      _citasFijadas = [..._citasFijadas, nuevaCita];
-      _mostrarFilaPin = true;
+      _citasFijadas = actualizada;
     });
 
-    await _guardarCitasFijadas();
+    await AlmacenCitasFijadas.guardar(actualizada);
+    if (!mounted) return;
+    _limpiarSeleccion();
   }
 
   Future<void> _eliminarCitaFijada(CitaFijadaItem cita) async {
+    final actualizada = _citasFijadas
+        .where((c) => c.claveUnica != cita.claveUnica)
+        .toList();
     setState(() {
-      _citasFijadas = _citasFijadas
-          .where((c) => c.claveUnica != cita.claveUnica)
-          .toList();
+      _citasFijadas = actualizada;
     });
-    await _guardarCitasFijadas();
+    await AlmacenCitasFijadas.guardar(actualizada);
   }
 
   void _abrirCitaFijadaEnVisor(CitaFijadaItem cita) {
@@ -356,6 +420,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   void dispose() {
     _nodoFocoTeclado.dispose();
     _controladorScroll.dispose();
+    _controladorScrollCitas.dispose();
     if (!_esPlataformaEscritorio) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -591,25 +656,11 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     _ultimoVersiculoArrastrado = null;
   }
 
-  // ---------------------------------------------------------------------------
-  // ZOOM CON CTRL + RUEDA (Linux / PC)
-  // ---------------------------------------------------------------------------
-
-  /// Recibe eventos de señal de puntero (rueda del ratón, touchpad).
-  /// Solo actúa si Ctrl está pulsado; en ese caso "consume" el evento a través
-  /// del [PointerSignalResolver] para que el Scrollable no se desplace mientras
-  /// cambia el tamaño de letra.
-  ///
-  /// IMPORTANTE: este Listener se coloca DENTRO del SingleChildScrollView.
-  /// Al estar más adentro en el árbol de hit-test, se ejecuta antes que el
-  /// propio Scrollable y registra primero en el resolver → gana el evento.
   void _alRecibirSenalPuntero(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     if (!_esPlataformaEscritorio) return;
 
     if (!_ctrlEstaPulsado) {
-      // Sin Ctrl: dejamos que el scroll normal funcione. Limpiamos el
-      // acumulador para que el próximo Ctrl+scroll empiece de cero.
       _acumuladorZoom = 0;
       return;
     }
@@ -636,8 +687,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
 
     _acumuladorZoom -= pasos * _umbralScrollZoom;
 
-    // Scroll hacia abajo (delta > 0) → reducir letra.
-    // Scroll hacia arriba (delta < 0) → aumentar letra.
     final nuevoValor = (tamanoLetraNotifier.value - pasos * tamanoLetraPaso)
         .clamp(tamanoLetraMinimo, tamanoLetraMaximo);
 
@@ -647,16 +696,10 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     guardarTamanoLetraEnPrefs(nuevoValor);
   }
 
-  // ---------------------------------------------------------------------------
-
   Future<void> _copiarVersiculosSeleccionados() async {
     final pasaje = _pasajeActual;
-    if (pasaje == null || _versiculosSeleccionados.isEmpty) return;
-
-    final seleccionados = pasaje.capitulo.versiculos
-        .where((v) => _versiculosSeleccionados.contains(v.versiculo))
-        .toList();
-    if (seleccionados.isEmpty) return;
+    final seleccionados = _obtenerVersiculosSeleccionadosOrdenados();
+    if (pasaje == null || seleccionados.isEmpty) return;
 
     final textoFinal = FormateadorCitaBiblica.construirTextoParaPortapapeles(
       libro: pasaje.libro,
@@ -670,42 +713,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     _limpiarSeleccion();
   }
 
-  int _obtenerIndicePrimerVersiculoVisible(List<VersiculoBiblia> versiculos) {
-    if (versiculos.isEmpty) return 0;
-
-    final contextoScroll = _claveViewportScroll.currentContext;
-    final cajaScroll = contextoScroll?.findRenderObject() as RenderBox?;
-    if (cajaScroll == null || !cajaScroll.hasSize) {
-      return 0;
-    }
-
-    final superiorScroll = cajaScroll.localToGlobal(Offset.zero).dy;
-    final barrasOcultas = MediaQuery.of(contextoScroll!).padding.bottom;
-    final inferiorScroll =
-        superiorScroll + cajaScroll.size.height - barrasOcultas;
-
-    for (var i = 0; i < versiculos.length; i++) {
-      final versiculo = versiculos[i];
-      final contextoItem =
-          _clavesVersiculos[versiculo.versiculo]?.currentContext;
-      final cajaItem = contextoItem?.findRenderObject() as RenderBox?;
-      if (cajaItem == null || !cajaItem.hasSize) continue;
-
-      final posicionY = cajaItem.localToGlobal(Offset.zero).dy;
-      final altoItem = cajaItem.size.height;
-
-      if (posicionY + altoItem > superiorScroll + 8 &&
-          posicionY < inferiorScroll) {
-        return i;
-      }
-    }
-
-    return 0;
-  }
-
   void _desplazarHaciaVersiculo(
     int numeroVersiculo, {
-    double alineacion = 0.12,
+    double alineacion = 0.0,
   }) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -715,7 +725,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         Scrollable.ensureVisible(
           contextoVersiculo,
           alignment: alineacion,
-          duration: const Duration(milliseconds: 280),
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
         );
       }
@@ -747,7 +757,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       _guardarUltimoPasaje(nuevoPasaje);
     }
 
-    _desplazarHaciaVersiculo(nuevoPasaje.versiculo.versiculo, alineacion: 0.12);
+    _desplazarHaciaVersiculo(nuevoPasaje.versiculo.versiculo, alineacion: 0.0);
   }
 
   void _alternarPantallaCompleta() {
@@ -815,8 +825,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   }
 
   Future<void> _abrirSelectorPasaje() async {
-    final resultado = await showDialog<PasajeSeleccionado>(
-      context: context,
+    final resultado = await _mostrarDialogoSobreBoton<PasajeSeleccionado>(
+      claveBoton: _claveBotonElegirPasaje,
+      anchoEstimadoPc: 480.0,
       builder: (context) => const DialogoElegirPasaje(),
     );
 
@@ -826,8 +837,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   }
 
   Future<void> _abrirBuscadorTexto() async {
-    final resultado = await showDialog<PasajeSeleccionado>(
-      context: context,
+    final resultado = await _mostrarDialogoSobreBoton<PasajeSeleccionado>(
+      claveBoton: _claveBotonBuscar,
+      anchoEstimadoPc: 520.0,
       builder: (context) => const DialogoBuscar(),
     );
 
@@ -846,9 +858,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final clave = _clavesVersiculos.putIfAbsent(v.versiculo, () => GlobalKey());
     final estaSeleccionado = _versiculosSeleccionados.contains(v.versiculo);
 
-    // Separación adaptativa: en móvil se mantiene igual que antes; en PC se
-    // reduce porque la mayoría de versículos caben en una sola línea y el
-    // hueco de 20 px se veía excesivo.
     final double separacionInferior = MedidorPantalla.valorAdaptable(
       context,
       movil: 8.0,
@@ -867,12 +876,8 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
         color: estaSeleccionado ? colorSombreadoSeleccion : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: GestureDetector(
-          // Captura toques en toda la superficie del versículo sin feedback
-          // visual (a diferencia de InkWell, que dejaba un pequeño destello
-          // bajo el dedo).
           behavior: HitTestBehavior.opaque,
           onTap: () => _alTocarVersiculo(v.versiculo),
-          // El onLongPress lo maneja el RawGestureDetector exterior (700 ms).
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 8,
@@ -889,6 +894,8 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 color: colorTextoVersiculo(context),
               ),
               estiloNumero: TextStyle(
+                // Tamaño de versículo
+                fontSize: tamanoLetra * 0.90,
                 fontWeight: FontWeight.bold,
                 color: colorNumeroVersiculo,
               ),
@@ -909,7 +916,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final pasaje = _pasajeActual!;
     final versiculos = pasaje.capitulo.versiculos;
     final colorNumeroVersiculo = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFB57B4C)
+        ? colorSemilla.withValues(alpha: 0.42)
         : const Color(0xFF4E342E);
 
     final colorSombreadoSeleccion = scheme.primaryContainer.withValues(
@@ -919,13 +926,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final bool esHorizontal =
         MediaQuery.orientationOf(context) == Orientation.landscape;
 
-    // -----------------------------------------------------------------
-    // Ajuste de espaciado por escenario. Cambia estos números a ojo:
-    //
-    //   pantalla completa  → paddingSuperior y paddingInferiorExtra
-    //   horizontal normal  → solo paddingSuperior
-    //   vertical normal    → 0 y 0 (está perfecto)
-    // -----------------------------------------------------------------
     final double paddingSuperior;
     final double paddingInferiorExtra;
     final bool mostrarSizedBoxExtra;
@@ -962,7 +962,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
             ),
           Expanded(
             child: SingleChildScrollView(
-              key: _claveViewportScroll,
               controller: _controladorScroll,
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -974,9 +973,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 valueListenable: tamanoLetraNotifier,
                 builder: (context, tamanoLetra, _) {
                   return Listener(
-                    // Listener DENTRO del SingleChildScrollView: registra
-                    // primero en el PointerSignalResolver y gana el evento
-                    // Ctrl+scroll para hacer zoom sin desplazar la página.
                     onPointerSignal: _alRecibirSenalPuntero,
                     child: RawGestureDetector(
                       gestures: {
@@ -1034,7 +1030,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     final colorBarra =
         AppBarTheme.of(context).backgroundColor ??
         Theme.of(context).colorScheme.surface;
-    final colorActivo = Theme.of(context).colorScheme.primary;
 
     final esPantallaGrande = MedidorPantalla.esPantallaGrande(context);
     final esHorizontal =
@@ -1065,20 +1060,13 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                     cantidadSeleccionados: _versiculosSeleccionados.length,
                     onCancelar: _limpiarSeleccion,
                     onCopiar: _copiarVersiculosSeleccionados,
+                    onFijar: _fijarVersiculosSeleccionados,
                   ),
                 ),
               ),
             ),
           ),
-        if (_mostrarFilaPin)
-          FilaCitasFijadas(
-            citas: _citasFijadas,
-            onAgregarCitaActual: _agregarCitaActualAFijadas,
-            onSeleccionarCita: _abrirCitaFijadaEnVisor,
-            onEliminarCita: _eliminarCitaFijada,
-          ),
         const SizedBox(height: 12),
-
         Material(
           color: colorBarra,
           elevation: AppBarTheme.of(context).elevation ?? 0,
@@ -1090,25 +1078,22 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   MiBotonIcono(
+                    key: _claveBotonFijar,
+                    icono: Icons.push_pin,
+                    tooltip: 'Fijar',
+                    alPulsar: _abrirPanelCitasFijadas,
+                  ),
+                  MiBotonIcono(
+                    key: _claveBotonBuscar,
                     icono: Icons.search,
                     tooltip: 'Buscar',
                     alPulsar: _abrirBuscadorTexto,
                   ),
                   MiBotonIcono(
-                    icono: Icons.push_pin,
-                    tooltip: 'Fijar',
-                    color: _mostrarFilaPin ? colorActivo : null,
-                    alPulsar: _alternarFilaPin,
-                  ),
-                  MiBotonIcono(
+                    key: _claveBotonElegirPasaje,
                     icono: Icons.menu_book,
                     tooltip: 'Elegir pasaje',
                     alPulsar: _abrirSelectorPasaje,
-                  ),
-                  MiBotonIcono(
-                    icono: Icons.fullscreen,
-                    tooltip: 'Maximizar',
-                    alPulsar: _alternarPantallaCompleta,
                   ),
                 ],
               ),
@@ -1178,7 +1163,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                                   textScaler: TextScaler.linear(1.15),
                                 ),
                                 const SizedBox(width: 8),
-
                                 Text(
                                   'MG',
                                   textScaler: TextScaler.linear(1.15),
@@ -1236,11 +1220,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
               onPointerUp: _alSoltarPunteroCuerpo,
               onPointerCancel: _alCancelarPunteroCuerpo,
               child: GestureDetector(
-                onDoubleTap: _modoSeleccionActivo
+                onDoubleTap: (_modoSeleccionActivo || _esEscritorioLinuxWindows)
                     ? null
                     : _alternarPantallaCompleta,
-                // El swipe horizontal se detecta con onHorizontalDragEnd
-                // (más fiable que onScaleEnd cuando el gesto es ambiguo).
                 onHorizontalDragEnd: (details) {
                   if (_modoSeleccionActivo || _arrastrandoSeleccion) return;
                   final vx = details.velocity.pixelsPerSecond.dx;

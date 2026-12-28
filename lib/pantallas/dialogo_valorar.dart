@@ -15,10 +15,12 @@ class DialogoValorar extends StatefulWidget {
 }
 
 class _DialogoValorarState extends State<DialogoValorar> {
-  // TODO: Reemplaza estas direcciones cuando tengas el enlace de Google Play
-  // Eliminar código para cuando están vacías.
-
+  // =========================================================================
+  // GOOGLE PLAY (oculto por ahora; descomentar cuando se publique en la tienda)
+  // =========================================================================
+  /*
   static const String _urlGooglePlay = '';
+  */
   static const String _urlGitHub =
       'https://github.com/MaikelGlez/biblia_devocional_mg';
 
@@ -174,6 +176,10 @@ class _DialogoValorarState extends State<DialogoValorar> {
     }
   }
 
+  // =========================================================================
+  // BOTÓN GOOGLE PLAY (oculto por ahora)
+  // =========================================================================
+  /*
   Widget _construirBotonGooglePlay(
     BuildContext context,
     Color colorTexto,
@@ -196,6 +202,7 @@ class _DialogoValorarState extends State<DialogoValorar> {
       ),
     );
   }
+  */
 
   Widget _construirBotonGitHub(
     BuildContext context,
@@ -279,6 +286,7 @@ class _DialogoValorarState extends State<DialogoValorar> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
+                /*
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final bool cabeEnFila = constraints.maxWidth >= 340;
@@ -319,6 +327,15 @@ class _DialogoValorarState extends State<DialogoValorar> {
                       ],
                     );
                   },
+                ),
+                */
+                SizedBox(
+                  width: double.infinity,
+                  child: _construirBotonGitHub(
+                    context,
+                    colorBoton,
+                    anchoMaximo,
+                  ),
                 ),
               ],
             ),

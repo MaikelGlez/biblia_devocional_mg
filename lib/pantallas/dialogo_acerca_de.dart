@@ -1,14 +1,17 @@
 import 'package:biblia_devocional_mg/otros/medidor_pantalla.dart';
+import 'package:biblia_devocional_mg/otros/tema.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class DialogoAcercaDe extends StatelessWidget {
   const DialogoAcercaDe({super.key});
 
-  // <-- AJUSTAR: color amarillo base para resaltar símbolos (©, CC, etc.)
-  static final Color _amarillo = Colors.amber.shade700;
+  static final Uri _urlRepositorio = Uri.parse(
+    'https://github.com/MaikelGlez/biblia_devocional_mg',
+  );
 
-  /// Construye una lista de TextSpan resaltando con amarillo los
-  /// símbolos indicados (por defecto © y CC).
+  /// Construye una lista de TextSpan resaltando con el color semilla del tema
+  /// los símbolos indicados (por defecto © y CC).
   List<TextSpan> _resaltar(
     String texto, {
     List<String> simbolos = const ['©', 'CC'],
@@ -24,7 +27,7 @@ class DialogoAcercaDe extends StatelessWidget {
       spans.add(
         TextSpan(
           text: match.group(0),
-          style: TextStyle(color: _amarillo, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colorSemilla, fontWeight: FontWeight.bold),
         ),
       );
       ultimo = match.end;
@@ -33,6 +36,24 @@ class DialogoAcercaDe extends StatelessWidget {
       spans.add(TextSpan(text: texto.substring(ultimo)));
     }
     return spans;
+  }
+
+  Future<void> _abrirRepositorio(BuildContext context) async {
+    final lanzado = await launchUrl(
+      _urlRepositorio,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!lanzado && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo abrir el enlace de GitHub.'),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+    }
   }
 
   @override
@@ -137,7 +158,7 @@ class DialogoAcercaDe extends StatelessWidget {
 
                 // Versión
                 Text(
-                  'Versión 1.6.0',
+                  'Versión 1.8.0',
                   style: TextStyle(
                     fontSize: MedidorPantalla.valorAdaptable(
                       context,
@@ -199,6 +220,108 @@ class DialogoAcercaDe extends StatelessWidget {
                     ),
                   ),
                   textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+
+                // Enlace al repositorio
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _abrirRepositorio(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.code_rounded,
+                          size: MedidorPantalla.valorAdaptable(
+                            context,
+                            movil: 18,
+                            grande: 20,
+                          ),
+                          color: colorSemilla,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Más información en GitHub',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: MedidorPantalla.valorAdaptable(
+                              context,
+                              movil: 12,
+                              grande: 14,
+                            ),
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            const url =
+                                'github.com/MaikelGlez/biblia_devocional_mg';
+                            final estiloUrl = TextStyle(
+                              fontSize: MedidorPantalla.valorAdaptable(
+                                context,
+                                movil: 11.5,
+                                grande: 13,
+                              ),
+                              color: scheme.primary,
+                              decoration: TextDecoration.underline,
+                              decorationColor: scheme.primary,
+                            );
+
+                            final caracteres = url.characters.toList();
+                            if (caracteres.isEmpty ||
+                                !constraints.maxWidth.isFinite) {
+                              return Text(
+                                url,
+                                textAlign: TextAlign.center,
+                                style: estiloUrl,
+                              );
+                            }
+
+                            final lineas = <String>[];
+                            final tp = TextPainter(
+                              textDirection: TextDirection.ltr,
+                              maxLines: 1,
+                              textScaler: MediaQuery.textScalerOf(context),
+                            );
+
+                            var i = 0;
+                            while (i < caracteres.length) {
+                              var mejorFin = i + 1;
+                              for (var j = i + 1; j <= caracteres.length; j++) {
+                                tp.text = TextSpan(
+                                  text: caracteres.sublist(i, j).join(),
+                                  style: estiloUrl,
+                                );
+                                tp.layout();
+                                if (tp.width <= constraints.maxWidth) {
+                                  mejorFin = j;
+                                } else {
+                                  break;
+                                }
+                              }
+                              lineas.add(
+                                caracteres.sublist(i, mejorFin).join(),
+                              );
+                              i = mejorFin;
+                            }
+
+                            return Text(
+                              lineas.join('\n'),
+                              textAlign: TextAlign.center,
+                              style: estiloUrl,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 8),
 

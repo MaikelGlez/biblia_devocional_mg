@@ -6,11 +6,13 @@ class BarraSeleccionVersiculos extends StatelessWidget {
     required this.cantidadSeleccionados,
     required this.onCancelar,
     required this.onCopiar,
+    required this.onFijar,
   });
 
   final int cantidadSeleccionados;
   final VoidCallback onCancelar;
   final VoidCallback onCopiar;
+  final VoidCallback onFijar;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +20,13 @@ class BarraSeleccionVersiculos extends StatelessWidget {
     final etiquetaCantidad = cantidadSeleccionados == 1
         ? '1 verso'
         : '$cantidadSeleccionados versos';
+
+    final estiloBoton = FilledButton.styleFrom(
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      minimumSize: const Size(0, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
 
     return Material(
       color: scheme.surfaceContainerHighest,
@@ -52,15 +61,14 @@ class BarraSeleccionVersiculos extends StatelessWidget {
               onPressed: onCopiar,
               icon: const Icon(Icons.copy, size: 16),
               label: const Text('Copiar', style: TextStyle(fontSize: 13)),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+              style: estiloBoton,
+            ),
+            const SizedBox(width: 6),
+            FilledButton.icon(
+              onPressed: onFijar,
+              icon: const Icon(Icons.push_pin, size: 16),
+              label: const Text('Fijar', style: TextStyle(fontSize: 13)),
+              style: estiloBoton,
             ),
           ],
         ),

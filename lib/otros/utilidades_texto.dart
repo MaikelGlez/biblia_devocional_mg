@@ -1,5 +1,5 @@
 /// Utilidades para manipular el texto bíblico de manera coherente entre
-/// la vista en pantalla, la copia al portapapeles y la lectura en voz alta.
+/// la vista en pantalla y la copia al portapapeles.
 class UtilidadesTexto {
   UtilidadesTexto._();
 

@@ -10,7 +10,7 @@ const double tamanoLetraMaximo = 48.0;
 const double tamanoLetraPaso = 1.0;
 
 /// Tamaño por defecto en móviles (primera ejecución, sin valor guardado).
-const double tamanoLetraPorDefectoMovil = 20.0;
+const double tamanoLetraPorDefectoMovil = 19.0;
 
 /// Tamaño por defecto en pantallas grandes (PC, tablet grande).
 const double tamanoLetraPorDefectoGrande = 22.0;

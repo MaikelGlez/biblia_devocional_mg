@@ -102,8 +102,8 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
       GdkGeometry geometry;
-geometry.min_width = 600;
-geometry.min_height = 400;
+geometry.min_width = 800;
+geometry.min_height = 600;
 
 gtk_window_set_geometry_hints(
     GTK_WINDOW(window),

@@ -1,3 +1,4 @@
+import 'package:biblia_devocional_mg/otros/tema.dart';
 import 'package:biblia_devocional_mg/otros/utilidades_texto.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,12 +51,8 @@ class TextoVersiculo extends StatelessWidget {
 
   static final Map<String, List<_Segmento>> _cacheSegmentos = {};
 
-  /// Parser por estado: recorre el texto carácter a carácter llevando la
-  /// cuenta de cuántos marcadores de cada tipo están abiertos. Esto permite
-  /// anidamiento (`[` dentro de `<>`, por ejemplo) sin perder información.
   static List<_Segmento> _parsearSegmentos(String texto) {
     return _cacheSegmentos.putIfAbsent(texto, () {
-      // Camino rápido: sin marcadores.
       if (!texto.contains('[') &&
           !texto.contains('<') &&
           !texto.contains('«')) {
@@ -123,8 +120,6 @@ class TextoVersiculo extends StatelessWidget {
     });
   }
 
-  /// Elimina todos los marcadores, incluidos los anidados. Ahora se apoya
-  /// en el parser para que sea consistente con el renderizado.
   static String _eliminarMarcadores(String texto) {
     if (!texto.contains('[') && !texto.contains('<') && !texto.contains('«')) {
       return texto;
@@ -132,8 +127,6 @@ class TextoVersiculo extends StatelessWidget {
     return _parsearSegmentos(texto).map((s) => s.texto).join();
   }
 
-  /// Rojo tenue adaptado al tema. Público para que la pantalla de
-  /// configuración pueda usarlo en la etiqueta "Rojo".
   static Color colorRojoCristo(BuildContext context) {
     final esOscuro = Theme.of(context).brightness == Brightness.dark;
     return esOscuro ? const Color(0xFFD89A9A) : const Color(0xFFA85C5C);
@@ -147,8 +140,6 @@ class TextoVersiculo extends StatelessWidget {
     return _buildLectura(context);
   }
 
-  // ---------------- Modo búsqueda ----------------
-
   Widget _buildBusqueda(BuildContext context) {
     final textoLimpio = _eliminarMarcadores(texto);
     final spans = _resaltarPalabras(context, textoLimpio);
@@ -160,7 +151,7 @@ class TextoVersiculo extends StatelessWidget {
   }
 
   List<InlineSpan> _resaltarPalabras(BuildContext context, String textoLimpio) {
-    final colorResalte = colorResaltado ?? Colors.amber.shade700;
+    final colorResalte = colorResaltado ?? colorSemilla;
     final estiloBase = estiloTexto;
     final estiloResaltado = estiloTexto.copyWith(
       fontWeight: FontWeight.bold,
@@ -222,8 +213,6 @@ class TextoVersiculo extends StatelessWidget {
 
     return spans;
   }
-
-  // ---------------- Modo lectura ----------------
 
   Widget _buildLectura(BuildContext context) {
     final colorRojo = colorRojoCristo(context);

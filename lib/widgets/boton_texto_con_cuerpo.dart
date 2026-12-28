@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 class BotonTextoConCuerpo extends StatelessWidget {
-  final Widget child; // Acepta cualquier widget, no solo un String
+  final Widget child;
   final VoidCallback onTap;
 
   const BotonTextoConCuerpo({
@@ -12,6 +12,7 @@ class BotonTextoConCuerpo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final bool esOscuro = Theme.of(context).brightness == Brightness.dark;
 
     return InkWell(
@@ -21,8 +22,7 @@ class BotonTextoConCuerpo extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          // AQUÍ ESTÁN LOS NUEVOS COLORES (Iguales a los de _ChipCitaFijada)
-          color: esOscuro ? const Color(0xFF3A3A3C) : const Color(0xFF825515),
+          color: esOscuro ? scheme.surfaceContainerHighest : scheme.primary,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Center(child: child),
