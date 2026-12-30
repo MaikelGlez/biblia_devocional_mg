@@ -20,6 +20,12 @@ Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una
 - Modos claro y oscuro.
 - Respuesta táctil para modo sin distracción y cambio de capítulos.
 
+## Capturas de pantalla
+![Temas: Claro/Oscuro](screenshots/captura1.png)
+![Navegación fácil](screenshots/captura2.png)
+![Búsqueda en tiempo real](screenshots/captura3.png)
+![Versículos fijados](screenshots/captura4.png)
+
 ## Hoja de ruta
 
 - **Versión 1.0.0:** Solo el texto de la Reina Valera Gómez (RVG), con interfaz en español.

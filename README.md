@@ -20,6 +20,12 @@ This is a project to read and reflect on the Word of God. It offers a digital Bi
 - Light and dark modes.
 - Touch response for distraction-free mode and chapter switching.
 
+## Screenshots
+![Themes: Light/Dark](screenshots/captura1.png)
+![Easy navigation](screenshots/captura2.png)
+![Real-time search](screenshots/captura3.png)
+![Pinned verses](screenshots/captura4.png)
+
 ## Roadmap
 
 - **Version 1.0.0:** Only the Reina Valera Gómez (RVG) text, with a Spanish interface.
