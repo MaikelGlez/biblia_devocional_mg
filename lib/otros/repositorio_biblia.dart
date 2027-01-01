@@ -112,9 +112,9 @@ class RepositorioBiblia {
 
   List<LibroBiblia>? _cacheLibros;
 
-  /// Carga y cachea los libros de assets/RVG23-20251028.json.gz.
+  /// Carga y cachea los libros de assets/RVG23-RLI-20261230.json.gz.
   Future<List<LibroBiblia>> obtenerLibros({
-    String assetPath = 'assets/RVG23-20251028.json.gz',
+    String assetPath = 'assets/RVG23-RLI-20261230.json.gz',
   }) async {
     if (_cacheLibros != null) return _cacheLibros!;
 

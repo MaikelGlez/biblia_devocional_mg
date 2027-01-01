@@ -156,9 +156,9 @@ class DialogoAcercaDe extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
 
-                // Versión
+                // TODO: Aquí cambio la versión
                 Text(
-                  'Versión 1.8.0',
+                  'Versión 1.9.0',
                   style: TextStyle(
                     fontSize: MedidorPantalla.valorAdaptable(
                       context,

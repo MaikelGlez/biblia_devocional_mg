@@ -6,6 +6,7 @@ class SelectorCapitulo extends StatelessWidget {
   final String etiqueta;
   final VoidCallback alAnterior;
   final VoidCallback alSiguiente;
+  final VoidCallback? alTocarEtiqueta;
   final bool compacto;
 
   const SelectorCapitulo({
@@ -13,6 +14,7 @@ class SelectorCapitulo extends StatelessWidget {
     required this.etiqueta,
     required this.alAnterior,
     required this.alSiguiente,
+    this.alTocarEtiqueta,
     this.compacto = false,
   });
 
@@ -21,6 +23,38 @@ class SelectorCapitulo extends StatelessWidget {
     final esHorizontal =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     return !esPantallaGrande && !esHorizontal;
+  }
+
+  Widget _construirEtiqueta(BuildContext context, ColorScheme scheme) {
+    final texto = Text(
+      etiqueta,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.titleLarge
+          ?.copyWith(fontWeight: FontWeight.bold, color: scheme.primary),
+    );
+
+    if (alTocarEtiqueta == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 0),
+        child: texto,
+      );
+    }
+
+    return Tooltip(
+      message: 'Fijar capítulo',
+      child: InkWell(
+        onTap: alTocarEtiqueta,
+        // Sin honda expansiva ni resaltado: aspecto idéntico al texto plano
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        child: texto,
+      ),
+    );
   }
 
   @override
@@ -37,22 +71,7 @@ class SelectorCapitulo extends StatelessWidget {
           color: scheme.onSurfaceVariant,
           alPulsar: alAnterior,
         ),
-        Flexible(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 0),
-            child: Text(
-              etiqueta,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: scheme.primary,
-              ),
-            ),
-          ),
-        ),
+        Flexible(child: _construirEtiqueta(context, scheme)),
         MiBotonIcono(
           icono: Icons.chevron_right,
           tooltip: 'Capítulo siguiente',
@@ -68,12 +87,14 @@ class BarraCapituloDebajoAppBar extends StatelessWidget {
   final String? etiqueta;
   final VoidCallback alAnterior;
   final VoidCallback alSiguiente;
+  final VoidCallback? alTocarEtiqueta;
 
   const BarraCapituloDebajoAppBar({
     super.key,
     required this.etiqueta,
     required this.alAnterior,
     required this.alSiguiente,
+    this.alTocarEtiqueta,
   });
 
   @override
@@ -92,6 +113,7 @@ class BarraCapituloDebajoAppBar extends StatelessWidget {
           etiqueta: etiqueta!,
           alAnterior: alAnterior,
           alSiguiente: alSiguiente,
+          alTocarEtiqueta: alTocarEtiqueta,
           compacto: true,
         ),
       ),

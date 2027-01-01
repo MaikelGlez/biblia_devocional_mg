@@ -2,7 +2,7 @@
 
 **English** | [Español](./README.es.md)
 
-This is a project to read and reflect on the Word of God. It offers a digital Bible to those who do not have a physical one or prefer to read it in digital format.
+This is a project to read and reflect on the Word of God.
 
 ## Features
 
@@ -18,7 +18,7 @@ This is a project to read and reflect on the Word of God. It offers a digital Bi
 - Ability to bookmark verses.
 - Ability to adapt to any screen size or orientation.
 - Light and dark modes.
-- Touch response for distraction-free mode and chapter switching.
+- Distraction-free mode.
 
 ## Screenshots
 ![Themes: Light/Dark](screenshots/captura1.png)
@@ -28,9 +28,9 @@ This is a project to read and reflect on the Word of God. It offers a digital Bi
 
 ## Roadmap
 
-- **Version 1.0.0:** Only the Reina Valera Gómez (RVG) text, with a Spanish interface.
-- **Version 2.0:** Add Jubilee Bible 2000 (JUB) and Updated King James Version (UKJV), plus an English interface option.
-- **Version 2.5:** Add 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional), plus a Chinese interface option.
+- **Version 1.9.0:** Only the Reina Valera Gómez (RVG) text, with a Spanish interface.
+- **Version 2.0.0:** Add Jubilee Bible 2000 (JUB) and Updated King James Version (UKJV), plus an English interface option.
+- **Version 2.2.0:** Add 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional), plus a Chinese interface option.
 
 ## Installation
 
@@ -62,6 +62,9 @@ This is a project to read and reflect on the Word of God. It offers a digital Bi
 
 - **Why not add daily promises and Bible games?**
   Because we want the application to be as simple as possible and free of distractions, to encourage an encounter with God.
+
+- **Did you use AI to develop the project?**
+  Yes, extensively. My background in Flutter is limited, and AI has been key to building, testing, and documenting the application, always under my direction and review.
 
 ## License
 

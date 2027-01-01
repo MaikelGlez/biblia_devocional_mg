@@ -91,7 +91,7 @@ Future<void> mostrarPanelCitasFijadas({
       var listaLocal = List<CitaFijadaItem>.from(citas);
       return StatefulBuilder(
         builder: (ctx, setModalState) {
-          return _PanelCitasFijadas(
+          return PanelCitasFijadasContenido(
             claveBotonAncla: claveBotonAncla,
             controladorScroll: controladorScroll,
             citas: listaLocal,
@@ -110,8 +110,9 @@ Future<void> mostrarPanelCitasFijadas({
   );
 }
 
-class _PanelCitasFijadas extends StatelessWidget {
-  const _PanelCitasFijadas({
+class PanelCitasFijadasContenido extends StatelessWidget {
+  const PanelCitasFijadasContenido({
+    super.key,
     required this.claveBotonAncla,
     required this.controladorScroll,
     required this.citas,
@@ -134,21 +135,47 @@ class _PanelCitasFijadas extends StatelessWidget {
     final colorTexto = tema.colorScheme.onSurfaceVariant;
     final colorTextoCita = esOscuro ? colorSemilla : const Color(0xFF5A3A12);
 
+    final media = MediaQuery.of(context);
+    final altoPantalla = media.size.height;
+    final paddingTop = media.padding.top;
+    final paddingBottom = media.padding.bottom;
+
     final esPantallaGrande = MedidorPantalla.esPantallaGrande(context);
     final paddingItem = EdgeInsets.only(
       left: esPantallaGrande ? 15.0 : 10.0,
       right: esPantallaGrande ? 9.0 : 4.0,
     );
 
-    const double alturaMaximaLista = 260.0;
     const double anchoPanelCitas = 200.0;
     const double separacionInferiorMovil = 70.0;
     const double separacionInferiorPc = 64.0;
+    const double holguraAppBar = kToolbarHeight + 16.0;
+
+    final double separacionInferior = esPantallaGrande
+        ? separacionInferiorPc
+        : separacionInferiorMovil;
+
+    // Alto máximo disponible entre AppBar y BottomNavigationBar.
+    final double alturaMaximaLista =
+        (altoPantalla -
+                paddingTop -
+                paddingBottom -
+                holguraAppBar -
+                separacionInferior)
+            .clamp(96.0, altoPantalla);
 
     final double tamanoTexto = esPantallaGrande ? 15.0 : 12.5;
     final double tamanoIconoCerrar = esPantallaGrande ? 18.0 : 20.0;
     final double tamanoBotonCerrar = esPantallaGrande ? 28.0 : 34.0;
-    final bool necesitaScroll = citas.length > 5;
+
+    final double altoEstimadoItem = MedidorPantalla.valorAdaptable(
+      context,
+      movil: 34.0,
+      grande: 36.0,
+    );
+    final bool necesitaScroll =
+        citas.isNotEmpty &&
+        (citas.length * altoEstimadoItem) > alturaMaximaLista;
 
     final contenidoLista = citas.isEmpty
         ? SizedBox(
@@ -156,7 +183,7 @@ class _PanelCitasFijadas extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: esPantallaGrande ? 16 : 10,
-                vertical: esPantallaGrande ? 9 : 7,
+                vertical: esPantallaGrande ? 5 : 3.5,
               ),
               child: Text(
                 'No hay citas fijadas',
@@ -170,9 +197,7 @@ class _PanelCitasFijadas extends StatelessWidget {
             ),
           )
         : ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: necesitaScroll ? alturaMaximaLista : double.infinity,
-            ),
+            constraints: BoxConstraints(maxHeight: alturaMaximaLista),
             child: ListView.separated(
               controller: controladorScroll,
               primary: false,
@@ -202,11 +227,7 @@ class _PanelCitasFijadas extends StatelessWidget {
                       padding: paddingItem,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          minHeight: MedidorPantalla.valorAdaptable(
-                            context,
-                            movil: 34.0,
-                            grande: 36.0,
-                          ),
+                          minHeight: altoEstimadoItem,
                         ),
                         child: Row(
                           children: [
@@ -272,7 +293,7 @@ class _PanelCitasFijadas extends StatelessWidget {
             padding: const EdgeInsets.only(
               left: 8,
               right: 8,
-              top: 24,
+              top: holguraAppBar,
               bottom: separacionInferiorMovil,
             ),
             child: tarjetaPanel,

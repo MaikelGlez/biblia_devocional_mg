@@ -12,7 +12,7 @@ license and copyright, as detailed below.
 - **Copyright:** © 2004, 2010, 2023 Dr. Humberto Gómez Caballero (Iglesia Bautista Libertad de Matamoros, Tam. México).
 - **Permission:** The author has granted **explicit permission** to use and distribute this text freely in this application (see the author's email at `docs/RVG_permiso_email.txt`). The author's copyright notice (see `docs/RVG_derechos.pdf`) also states that any church or organization may print or reproduce the text for free distribution, provided no words are changed.
 - **License (reference):** Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0) — https://creativecommons.org/licenses/by-nc-nd/4.0/
-- **Source:** JSON file `RVG23-20251028.json` provided directly by the author (the filename includes the date of the text revision).
+- **Source:** JSON file `RVG23-RLI-20261230.json` provided directly by the author (the filename includes the date of the text revision).
 - **Modifications:** The JSON was reformatted from the author's flat array to the nested structure used by this application. **No words of the biblical text were changed.** The text retains the author's original formatting markers:
   - `[palabra]` → words added by the translator (rendered in italic in the app)
   - `<palabra>` → words of Christ (rendered in red in the app)

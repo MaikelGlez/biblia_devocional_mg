@@ -2,7 +2,7 @@
 
 [English](./README.md) | **Español**
 
-Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una Biblia digital a quienes no tienen una física o prefieren leerla en formato digital.
+Este es un proyecto para leer y reflexionar sobre la Palabra de Dios.
 
 ## Características
 
@@ -18,7 +18,7 @@ Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una
 - Capacidad de fijar versículos.
 - Capacidad de adaptarse a cualquier tamaño o posición de pantalla.
 - Modos claro y oscuro.
-- Respuesta táctil para modo sin distracción y cambio de capítulos.
+- Modo sin distracción.
 
 ## Capturas de pantalla
 ![Temas: Claro/Oscuro](screenshots/captura1.png)
@@ -28,9 +28,9 @@ Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una
 
 ## Hoja de ruta
 
-- **Versión 1.0.0:** Solo el texto de la Reina Valera Gómez (RVG), con interfaz en español.
-- **Versión 2.0:** Añadir Jubilee Bible 2000 (JUB) y Updated King James Version (UKJV), además de una opción de interfaz en inglés.
-- **Versión 2.5:** Añadir 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional), además de una opción de interfaz en chino.
+- **Versión 1.9.0:** Solo el texto de la Reina Valera Gómez (RVG), con interfaz en español.
+- **Versión 2.0.0:** Añadir Jubilee Bible 2000 (JUB) y Updated King James Version (UKJV), además de una opción de interfaz en inglés.
+- **Versión 2.2.0:** Añadir 新標點和合本神版 (Chinese Union Version, Shen Edition, Traditional), además de una opción de interfaz en chino.
 
 ## Instalación
 
@@ -60,8 +60,11 @@ Este es un proyecto para leer y reflexionar sobre la Palabra de Dios. Ofrece una
 
   Ninguno de estos problemas se resuelve desde el código de la aplicación, porque están en la capa del sistema operativo y del fabricante. La función fallaba aproximadamente el 90 % de las veces en Android, así que se decidió retirarla: una función que no funciona genera más frustración que su ausencia.
 
-- **¿Por qué no añadir promesas diarias y juegos bíblicos?**
-  Porque deseamos que la aplicación sea lo más sencilla posible y esté libre de distracciones, para favorecer el encuentro con Dios.
+- **¿Usaste IA para desarrollar el proyecto?**
+  Sí, de forma extensiva. Mi base en Flutter es limitada y la IA ha sido clave para construir, probar y documentar la aplicación, siempre bajo mi dirección y revisión.
+
+- **¿Usaste IA para desarrollar el proyecto?**
+  Sí, para todo. Mi conocimiento de Flutter es extremadamente básico. Sin IA casi nada podría hacer. Perdón si mi honestidad hiere a algunos.
 
 ## Licencia
 

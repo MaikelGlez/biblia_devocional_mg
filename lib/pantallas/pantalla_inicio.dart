@@ -17,8 +17,8 @@ import 'package:biblia_devocional_mg/widgets/selector_capitulo.dart';
 import 'package:biblia_devocional_mg/widgets/texto_versiculo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PantallaDeInicio extends StatefulWidget {
@@ -35,13 +35,20 @@ class PantallaDeInicio extends StatefulWidget {
   State<PantallaDeInicio> createState() => _PantallaDeInicioState();
 }
 
-class _PantallaDeInicioState extends State<PantallaDeInicio> {
+class _PantallaDeInicioState extends State<PantallaDeInicio>
+    with TickerProviderStateMixin {
   static const String _claveUltimoLibro = 'ultimo_pasaje_libro';
   static const String _claveUltimoCapitulo = 'ultimo_pasaje_capitulo';
   static const String _claveUltimoVersiculo = 'ultimo_pasaje_versiculo';
   bool _panelCitasAbierto = false;
 
-  static const Duration _duracionPulsacionLarga = Duration(milliseconds: 700);
+  AnimationController? _controladorOpacidadAviso;
+  Animation<double>? _animacionOpacidadAviso;
+  OverlayEntry? _overlayAvisoCitaFijada;
+  Timer? _timerOcultarAviso;
+  bool _avisoPromovidoAModal = false;
+
+  static const Duration _duracionPulsacionLarga = Duration(milliseconds: 500);
   double _acumuladorZoom = 0;
   static const double _umbralScrollZoom = 60.0;
 
@@ -54,6 +61,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
 
   final ScrollController _controladorScroll = ScrollController();
   final ScrollController _controladorScrollCitas = ScrollController();
+  final ScrollController _controladorScrollCitasAviso = ScrollController();
   final Map<int, GlobalKey> _clavesVersiculos = {};
 
   final GlobalKey _claveBotonFijar = GlobalKey();
@@ -74,6 +82,12 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   bool _ignorarSiguienteTapCtrl = false;
   bool _arrastrandoSeleccion = false;
   bool _ratonPrimarioAbajo = false;
+
+  // --- Nuevos campos para arranque inmediato de arrastre ---
+  bool _ignorarSiguienteTapPorArrastre = false;
+  int? _versiculoInicioArrastre;
+  Offset? _posicionInicialRaton;
+  static const double _umbralArrastreSeleccion = 4.0;
 
   String? get _etiquetaCapituloActual {
     final pasaje = _pasajeActual;
@@ -153,9 +167,29 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     return KeyEventResult.ignored;
   }
 
+  Animation<double> _asegurarControladorOpacidadAviso() {
+    var controller = _controladorOpacidadAviso;
+    if (controller == null) {
+      // Anima opacidad ventana citas fijas
+      controller = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 320), // Fade-in
+        reverseDuration: const Duration(milliseconds: 520), // Fade-out
+      );
+      _controladorOpacidadAviso = controller;
+      _animacionOpacidadAviso = CurvedAnimation(
+        parent: controller,
+        curve: Curves.easeInOutCubic,
+        reverseCurve: Curves.easeInOutCubic,
+      );
+    }
+    return _animacionOpacidadAviso!;
+  }
+
   @override
   void initState() {
     super.initState();
+    _asegurarControladorOpacidadAviso();
     _cargarBibliaYUltimoPasaje();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -276,7 +310,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
   }) {
     return showDialog<T>(
       context: context,
-      barrierColor: Colors.transparent, // Elimina sambreado tras la ventana
+      barrierColor: Colors.transparent,
       builder: (dialogContext) {
         final esPantallaGrande = MedidorPantalla.esPantallaGrande(
           dialogContext,
@@ -297,8 +331,95 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     );
   }
 
+  void _removerOverlayAvisoInmediato() {
+    _timerOcultarAviso?.cancel();
+    _timerOcultarAviso = null;
+    _overlayAvisoCitaFijada?.remove();
+    _overlayAvisoCitaFijada = null;
+  }
+
+  Future<void> _ocultarAvisoConAnimacion() async {
+    _timerOcultarAviso?.cancel();
+    _timerOcultarAviso = null;
+    final entry = _overlayAvisoCitaFijada;
+    final controller = _controladorOpacidadAviso;
+    if (entry == null || controller == null) return;
+
+    try {
+      await controller.reverse();
+    } catch (_) {
+      // Ignorado si el controlador ya fue descartado.
+    }
+
+    if (_overlayAvisoCitaFijada == entry) {
+      entry.remove();
+      _overlayAvisoCitaFijada = null;
+    }
+  }
+
+  void _mostrarAvisoTemporalPanelCitas() {
+    if (!mounted || _panelCitasAbierto) return;
+
+    final animacionOpacidad = _asegurarControladorOpacidadAviso();
+    final controller = _controladorOpacidadAviso!;
+
+    _timerOcultarAviso?.cancel();
+    _avisoPromovidoAModal = false;
+
+    if (_overlayAvisoCitaFijada == null) {
+      final overlay = Overlay.of(context, rootOverlay: true);
+      late final OverlayEntry entry;
+      entry = OverlayEntry(
+        builder: (overlayContext) {
+          return FadeTransition(
+            opacity: animacionOpacidad,
+            child: IgnorePointer(
+              ignoring: _avisoPromovidoAModal,
+              child: Listener(
+                onPointerDown: (_) {
+                  if (_avisoPromovidoAModal) return;
+                  _timerOcultarAviso?.cancel();
+                  _avisoPromovidoAModal = true;
+                  entry.remove();
+                  if (_overlayAvisoCitaFijada == entry) {
+                    _overlayAvisoCitaFijada = null;
+                  }
+                  unawaited(_abrirPanelCitasFijadas());
+                },
+                child: PanelCitasFijadasContenido(
+                  claveBotonAncla: _claveBotonFijar,
+                  controladorScroll: _controladorScrollCitasAviso,
+                  citas: _citasFijadas,
+                  onEliminar: _eliminarCitaFijada,
+                  onAbrirCita: (cita) {
+                    _removerOverlayAvisoInmediato();
+                    _abrirCitaFijadaEnVisor(cita);
+                  },
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      _overlayAvisoCitaFijada = entry;
+      overlay.insert(entry);
+    } else {
+      _overlayAvisoCitaFijada!.markNeedsBuild();
+    }
+
+    controller.forward(from: 0.0);
+
+    _timerOcultarAviso = Timer(const Duration(milliseconds: 1850), () {
+      if (!mounted || _avisoPromovidoAModal) return;
+      unawaited(_ocultarAvisoConAnimacion());
+    });
+  }
+
   Future<void> _abrirPanelCitasFijadas() async {
     if (_panelCitasAbierto) return;
+
+    _removerOverlayAvisoInmediato();
+    _controladorOpacidadAviso?.value = 0.0;
 
     _panelCitasAbierto = true;
     try {
@@ -371,6 +492,52 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     await AlmacenCitasFijadas.guardar(actualizada);
     if (!mounted) return;
     _limpiarSeleccion();
+    _mostrarAvisoTemporalPanelCitas();
+  }
+
+  Future<void> _fijarCapituloActualEnCitas() async {
+    final pasaje = _pasajeActual;
+    if (pasaje == null || pasaje.capitulo.versiculos.isEmpty) return;
+
+    final primerVersiculo = pasaje.capitulo.versiculos.first;
+    final textoCompleto = FormateadorCitaBiblica.construirTextoParaPortapapeles(
+      libro: pasaje.libro,
+      numeroCapitulo: pasaje.capitulo.numero,
+      versiculosSeleccionados: [primerVersiculo],
+    );
+
+    final abrev = FormateadorCitaBiblica.obtenerAbreviaturaLibro(pasaje.libro);
+    final rango = FormateadorCitaBiblica.formatearRangoVersiculos([
+      primerVersiculo.versiculo,
+    ]);
+    final etiqueta = '$abrev ${pasaje.capitulo.numero}:$rango';
+    final claveUnica =
+        '${pasaje.libro.nombre}_${pasaje.capitulo.numero}_$rango';
+
+    // Si ya existe esa cita (cap:1), no duplicamos, pero mostramos el
+    // panel temporal para que el usuario vea que ya estaba fijada.
+    if (_citasFijadas.any((c) => c.claveUnica == claveUnica)) {
+      _mostrarAvisoTemporalPanelCitas();
+      return;
+    }
+
+    final nuevaCita = CitaFijadaItem(
+      claveUnica: claveUnica,
+      etiqueta: etiqueta,
+      libroNombre: pasaje.libro.nombre,
+      capitulo: pasaje.capitulo.numero,
+      versiculo: primerVersiculo.versiculo,
+      textoCopiado: textoCompleto,
+    );
+
+    final actualizada = [..._citasFijadas, nuevaCita];
+    setState(() {
+      _citasFijadas = actualizada;
+    });
+
+    await AlmacenCitasFijadas.guardar(actualizada);
+    if (!mounted) return;
+    _mostrarAvisoTemporalPanelCitas();
   }
 
   Future<void> _eliminarCitaFijada(CitaFijadaItem cita) async {
@@ -381,6 +548,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       _citasFijadas = actualizada;
     });
     await AlmacenCitasFijadas.guardar(actualizada);
+    _overlayAvisoCitaFijada?.markNeedsBuild();
   }
 
   void _abrirCitaFijadaEnVisor(CitaFijadaItem cita) {
@@ -418,9 +586,14 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
 
   @override
   void dispose() {
+    _removerOverlayAvisoInmediato();
+    _controladorOpacidadAviso?.dispose();
+    _controladorOpacidadAviso = null;
+    _animacionOpacidadAviso = null;
     _nodoFocoTeclado.dispose();
     _controladorScroll.dispose();
     _controladorScrollCitas.dispose();
+    _controladorScrollCitasAviso.dispose();
     if (!_esPlataformaEscritorio) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -478,6 +651,11 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       _nodoFocoTeclado.requestFocus();
     }
 
+    if (_ignorarSiguienteTapPorArrastre) {
+      _ignorarSiguienteTapPorArrastre = false;
+      return;
+    }
+
     if (_ignorarSiguienteTapCtrl) {
       _ignorarSiguienteTapCtrl = false;
       return;
@@ -514,6 +692,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
       _versiculoCtrlPendiente = null;
       _ctrlArrastrando = false;
       _ignorarSiguienteTapCtrl = false;
+      _ignorarSiguienteTapPorArrastre = false;
+      _versiculoInicioArrastre = null;
+      _posicionInicialRaton = null;
       _arrastrandoSeleccion = false;
       _ratonPrimarioAbajo = false;
     });
@@ -547,8 +728,11 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     if (!_esBotonPrincipalRatONoSinBoton(event)) return;
 
     _ratonPrimarioAbajo = true;
+    _ignorarSiguienteTapPorArrastre = false;
+    _posicionInicialRaton = event.position;
 
     final versiculo = _encontrarVersiculoEnPosicionGlobal(event.position);
+    _versiculoInicioArrastre = versiculo;
     if (versiculo == null) return;
 
     final shiftPulsado = _shiftEstaPulsado;
@@ -597,6 +781,22 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
 
     if (!_arrastrandoSeleccion) {
       if (_ultimoVersiculoArrastrado == null) {
+        // Umbral: evita seleccionar por el jitter de un clic normal
+        final inicio = _posicionInicialRaton;
+        if (inicio != null &&
+            (event.position - inicio).distance < _umbralArrastreSeleccion) {
+          return;
+        }
+
+        // Arranque inmediato: marcamos el verso donde empezó el arrastre
+        final versoInicio = _versiculoInicioArrastre ?? versiculo;
+        _arrastrandoSeleccion = true;
+        _ignorarSiguienteTapPorArrastre = true;
+        setState(() {
+          _ultimoVersiculoAncla ??= versoInicio;
+          _versiculosSeleccionados.add(versoInicio);
+          _versiculosSeleccionados.add(versiculo);
+        });
         _ultimoVersiculoArrastrado = versiculo;
         return;
       }
@@ -619,6 +819,8 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
 
   void _alSoltarPunteroCuerpo(PointerUpEvent event) {
     _ratonPrimarioAbajo = false;
+    _versiculoInicioArrastre = null;
+    _posicionInicialRaton = null;
 
     if (_versiculoCtrlPendiente != null) {
       final pendiente = _versiculoCtrlPendiente!;
@@ -654,6 +856,8 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     _ctrlArrastrando = false;
     _arrastrandoSeleccion = false;
     _ultimoVersiculoArrastrado = null;
+    _versiculoInicioArrastre = null;
+    _posicionInicialRaton = null;
   }
 
   void _alRecibirSenalPuntero(PointerSignalEvent event) {
@@ -742,6 +946,9 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
     _versiculoCtrlPendiente = null;
     _ctrlArrastrando = false;
     _ignorarSiguienteTapCtrl = false;
+    _ignorarSiguienteTapPorArrastre = false;
+    _versiculoInicioArrastre = null;
+    _posicionInicialRaton = null;
     _arrastrandoSeleccion = false;
     _ratonPrimarioAbajo = false;
     _clavesVersiculos.clear();
@@ -894,7 +1101,6 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                 color: colorTextoVersiculo(context),
               ),
               estiloNumero: TextStyle(
-                // Tamaño de versículo
                 fontSize: tamanoLetra * 0.90,
                 fontWeight: FontWeight.bold,
                 color: colorNumeroVersiculo,
@@ -959,6 +1165,7 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
               etiqueta: _etiquetaCapituloActual,
               alAnterior: () => _cambiarCapitulo(false),
               alSiguiente: () => _cambiarCapitulo(true),
+              alTocarEtiqueta: _fijarCapituloActualEnCitas,
             ),
           Expanded(
             child: SingleChildScrollView(
@@ -1183,6 +1390,8 @@ class _PantallaDeInicioState extends State<PantallaDeInicio> {
                                     etiqueta: etiqueta,
                                     alAnterior: () => _cambiarCapitulo(false),
                                     alSiguiente: () => _cambiarCapitulo(true),
+                                    alTocarEtiqueta:
+                                        _fijarCapituloActualEnCitas,
                                     compacto: false,
                                   ),
                                 ),
